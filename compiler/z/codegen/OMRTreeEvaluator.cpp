@@ -3288,6 +3288,8 @@ static TR_ExternalRelocationTargetKind getRelocationTargetKindFromSymbol(TR::Cod
         reloKind = TR_CallsiteTableEntryAddress;
     else if (cg->comp()->compileRelocatableCode() && sym->isMethodTypeTableEntry())
         reloKind = TR_MethodTypeTableEntryAddress;
+    else if (cg->comp()->compileRelocatableCode() && sym->isConstantPoolAddress())
+        reloKind = TR_ConstantPoolAddress;
     return reloKind;
 }
 
@@ -8551,7 +8553,7 @@ void OMR::Z::TreeEvaluator::checkAndSetMemRefDataSnippetRelocationType(TR::Node 
         && node->getSymbol()->isRecompQueuedFlag()) {
         reloType = TR_RecompQueuedFlag;
     } else if (cg->comp()->compileRelocatableCode()
-        && (node->getSymbol()->isEnterEventHookAddress() || node->getSymbol()->isExitEventHookAddress())) {
+        && (symbol->isEnterEventHookAddress() || node->getSymbol()->isExitEventHookAddress())) {
         reloType = TR_MethodEnterExitHookAddress;
     } else if (cg->comp()->compileRelocatableCode() && node->getSymbol()->isCallSiteTableEntry()) {
         reloType = TR_CallsiteTableEntryAddress;
@@ -11581,6 +11583,10 @@ TR::Register *OMR::Z::TreeEvaluator::loadaddrEvaluator(TR::Node *node, TR::CodeG
                     cursor = generateRegLitRefInstruction(cg, TR::InstOpCode::getLoadOpCode(), node, targetRegister,
                         (uintptr_t)node->getSymbol()->getStaticSymbol()->getStaticAddress(),
                         TR_MethodTypeTableEntryAddress, NULL, NULL, NULL);
+                } else if (comp->compileRelocatableCode() && sym && sym->isConstantPoolAddress()) {
+                    cursor = generateRegLitRefInstruction(cg, TR::InstOpCode::getLoadOpCode(), node, targetRegister,
+                        (uintptr_t)node->getSymbol()->getStaticSymbol()->getStaticAddress(), TR_ConstantPoolAddress,
+                        NULL, NULL, NULL);
                 } else {
                     cursor = genLoadAddressConstant(cg, node,
                         (uintptr_t)node->getSymbol()->getStaticSymbol()->getStaticAddress(), targetRegister);

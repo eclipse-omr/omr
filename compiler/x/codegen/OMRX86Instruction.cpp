@@ -906,8 +906,10 @@ TR::X86RegImmSymInstruction::X86RegImmSymInstruction(TR::Instruction *precedingI
 void TR::X86RegImmSymInstruction::autoSetReloKind()
 {
     TR::Symbol *symbol = getSymbolReference()->getSymbol();
-    if (symbol->isConst() || symbol->isConstantPoolAddress()) {
+    if (symbol->isConst()) {
         setReloKind(TR_ConstantPool);
+    } else if (symbol->isConstantPoolAddress()) {
+        setReloKind(TR_ConstantPoolAddress);
     } else if (symbol->isClassObject()) {
         setReloKind(TR_ClassAddress);
     } else if (symbol->isMethod()) {
@@ -2904,8 +2906,10 @@ void TR::AMD64RegImm64SymInstruction::autoSetReloKind()
     TR::Symbol *symbol = getSymbolReference()->getSymbol();
     if (symbol->isDebugCounter())
         setReloKind(TR_DebugCounter);
-    else if (symbol->isConst() || symbol->isConstantPoolAddress())
+    else if (symbol->isConst())
         setReloKind(TR_ConstantPool);
+    else if (symbol->isConstantPoolAddress())
+        setReloKind(TR_ConstantPoolAddress);
     else if (symbol->isStatic() && !getSymbolReference()->isUnresolved() && !symbol->isClassObject()
         && !symbol->isNotDataAddress())
         setReloKind(TR_DataAddress);
