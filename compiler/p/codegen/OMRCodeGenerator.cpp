@@ -1907,6 +1907,17 @@ void OMR::Power::CodeGenerator::addMetaDataForLoadAddressConstantFixed(TR::Node 
                 (uint8_t *)node->getSymbolReference(), (uint8_t *)seqKind, TR_MethodTypeTableEntryAddress, self());
             break;
         }
+
+        case TR_ConstantPoolAddress: {
+            TR_RelocationRecordInformation *recordInfo
+                = (TR_RelocationRecordInformation *)comp->trMemory()->allocateMemory(
+                    sizeof(TR_RelocationRecordInformation), heapAlloc);
+            recordInfo->data1 = (uintptr_t)node->getInlinedSiteIndex();
+            recordInfo->data2 = (uintptr_t)seqKind;
+            relo = new (trHeapMemory()) TR::BeforeBinaryEncodingExternalRelocation(firstInstruction,
+                (uint8_t *)recordInfo, TR_ConstantPoolAddress, self());
+            break;
+        }
     }
 
     if (comp->getOption(TR_UseSymbolValidationManager) && !relo) {

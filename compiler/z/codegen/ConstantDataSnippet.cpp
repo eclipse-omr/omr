@@ -264,6 +264,15 @@ void TR::S390ConstantDataSnippet::addMetaDataForCodeAddress(uint8_t *cursor)
             }
         } break;
 
+        case TR_ConstantPoolAddress: {
+            if (cg()->comp()->compileRelocatableCode()) {
+                cg()->addExternalRelocation(
+                    TR::ExternalRelocation::create(cursor, (uint8_t *)getNode()->getSymbolReference(),
+                        (uint8_t *)(intptr_t)getNode()->getInlinedSiteIndex(), TR_ConstantPoolAddress, cg()),
+                    __FILE__, __LINE__, getNode());
+            }
+        } break;
+
         default:
             TR_ASSERT(0, "relocation type not handled yet");
     }
