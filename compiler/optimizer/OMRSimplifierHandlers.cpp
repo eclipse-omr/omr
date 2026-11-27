@@ -15194,6 +15194,16 @@ TR::Node *switchSimplifier(TR::Node *node, TR::Block *block, bool isTableSwitch,
                         s->optDetailString(), shiftNode, node))
                     return node;
 
+                // If the shift is under a conversion node that has other users, give the lookup its own
+                // copy of the conversion so that only the lookup loses the shift.
+                if (shiftParent != node && shiftParent->getReferenceCount() > 1) {
+                    TR::Node *newConversion
+                        = TR::Node::create(shiftParent, shiftParent->getOpCodeValue(), 1, shiftNode);
+                    node->setAndIncChild(0, newConversion);
+                    shiftParent->decReferenceCount();
+                    shiftParent = newConversion;
+                }
+
                 // Restructure the tree to remove the calculation
                 shiftParent->setAndIncChild(0, shiftNode->getFirstChild());
                 shiftNode->recursivelyDecReferenceCount();
