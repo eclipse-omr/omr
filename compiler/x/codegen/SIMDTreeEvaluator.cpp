@@ -292,7 +292,6 @@ TR::Register *OMR::X86::TreeEvaluator::SIMDsplatsEvaluator(TR::Node *node, TR::C
     TR::DataType et = node->getDataType().getVectorElementType();
     TR::VectorLength vl = node->getDataType().getVectorLength();
     TR::Register *resultReg = cg->allocateRegister(TR_VRF);
-    bool broadcast64 = et.isInt64() || et.isDouble();
 
     switch (et) {
         case TR::Int8:

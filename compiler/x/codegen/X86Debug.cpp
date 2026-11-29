@@ -349,7 +349,6 @@ void TR_Debug::print(OMR::Logger *log, TR::X86PaddingInstruction *instr)
 
 void TR_Debug::print(OMR::Logger *log, TR::X86AlignmentInstruction *instr)
 {
-    uint8_t length = instr->getBinaryLength();
     uint8_t margin = instr->getMargin();
 
     printPrefix(log, instr);
@@ -2324,7 +2323,6 @@ uint8_t *TR_Debug::printArgumentFlush(OMR::Logger *log, TR::Node *callNode,
     bool isFlushToStack, // flush to stack or flush to regs
     uint8_t *bufferPos)
 {
-    TR::MethodSymbol *methodSymbol = callNode->getSymbol()->castToMethodSymbol();
     TR::Linkage *linkage = _cg->getLinkage();
 
     const TR::X86LinkageProperties &linkageProperties = linkage->getProperties();

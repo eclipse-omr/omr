@@ -1674,8 +1674,6 @@ void OMR::X86::CodeGenerator::doBackwardsRegisterAssignment(TR_RegisterKinds kin
         getDebug()->startTracingRegisterAssignment(comp->log(), kindsToAssign);
 
     while (instructionCursor && instructionCursor != appendInstruction) {
-        TR::Instruction *inst = instructionCursor;
-
 #ifdef DEBUG
         if (dumpPreGP) {
             origNextInstruction = instructionCursor->getNext();
@@ -3076,7 +3074,6 @@ void OMR::X86::CodeGenerator::removeUnavailableRegisters(TR::RegisterCandidate *
     TR_BitVector &availableRegisters)
 {
     TR_BitVectorIterator loe(rc->getBlocksLiveOnExit());
-    TR::SymbolReference *rcSymRef = rc->getSymbolReference();
     while (loe.hasMoreElements()) {
         int32_t blockNumber = loe.getNextElement();
         TR::Block *b = blocks[blockNumber];

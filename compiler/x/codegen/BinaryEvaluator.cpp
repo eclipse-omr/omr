@@ -222,7 +222,6 @@ bool OMR::X86::TreeEvaluator::analyseAddForLEA(TR::Node *node, TR::CodeGenerator
         && secondChild->getRegister() == NULL) {
         TR::Node *addFirstChild = secondChild->getFirstChild();
         TR::Node *addSecondChild = secondChild->getSecondChild();
-        TR::ILOpCode &addFirstOp = addFirstChild->getOpCode();
         TR::ILOpCode &addSecondOp = addSecondChild->getOpCode();
 
         int32_t stride = TR::MemoryReference::getStrideForNode(addFirstChild, cg);
@@ -1430,7 +1429,6 @@ TR::Register *OMR::X86::TreeEvaluator::integerMulEvaluator(TR::Node *node, TR::C
     TR::Node *firstChild = node->getFirstChild();
     TR::Node *secondChild = node->getSecondChild();
     TR::DataType dataType = secondChild->getDataType();
-    bool nodeIs64Bit = TR::TreeEvaluator::getNodeIs64Bit(node, cg);
     bool firstChildRefCountIsZero = false;
     intptr_t value;
 
@@ -1780,7 +1778,7 @@ TR::Register *OMR::X86::TreeEvaluator::signedIntegerDivOrRemAnalyser(TR::Node *n
                     TR_ASSERT(mask >= 0,
                         "AMD64: mask must have sign bit clear so that, when sign-extended, it clears the upper 32 bits "
                         "of tempRegister");
-                    Inst_RegImm(OP::ANDRegImm4(nodeIs64Bit), node, edxRegister, (uint32_t)dvalue - 1, cg);
+                    Inst_RegImm(OP::ANDRegImm4(nodeIs64Bit), node, edxRegister, mask, cg);
                     Inst_RegReg(OP::ADDRegReg(nodeIs64Bit), node, tempRegister, edxRegister, cg);
                 } else {
                     // dvalue-1 is too big for an Imm4, so shift off the bits instead.

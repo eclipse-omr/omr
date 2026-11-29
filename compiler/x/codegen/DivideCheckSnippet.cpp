@@ -53,7 +53,6 @@ uint8_t *TR::X86DivideCheckSnippet::emitSnippetBody()
     //
     buffer = genRestartJump(OP::JNE4, buffer, _divideLabel);
 
-    TR::Machine *machine = cg()->machine();
     if (_divOp.isDiv() && realDividendReg->getRegisterNumber() != TR::RealRegister::eax) {
         // MOV eax, realDividendReg
         //
@@ -155,7 +154,6 @@ uint32_t TR::X86DivideCheckSnippet::getLength(int32_t estimatedSnippetStart)
 
     uint32_t fixedLength = 6;
 
-    TR::Machine *machine = cg()->machine();
     if (cg()->comp()->target().is64Bit()) {
         uint8_t rexPrefix = realDivisorReg->rexBits(TR::RealRegister::REX_B, false);
         if (_divOp.isLong())

@@ -482,7 +482,6 @@ void OMR::X86::TreeEvaluator::removeLiveDiscardableStatics(TR::CodeGenerator *cg
     TR_ASSERT(cg->supportsStaticMemoryRematerialization(),
         "should not be called without rematerialisation of statics\n");
 
-    TR::Compilation *comp = cg->comp();
     for (auto iterator = cg->getLiveDiscardableRegisters().begin();
          iterator != cg->getLiveDiscardableRegisters().end();) {
         if ((*iterator)->getRematerializationInfo()->isRematerializableFromMemory()
@@ -493,7 +492,7 @@ void OMR::X86::TreeEvaluator::removeLiveDiscardableStatics(TR::CodeGenerator *cg
 
             if (debug("dumpRemat")) {
                 diagnostic("\n---> Deleting static discardable candidate %s at %s instruction " POINTER_PRINTF_FORMAT,
-                    regCursor->getRegisterName(comp), cg->getAppendInstruction()->getOpCode().getOpCodeName(cg),
+                    regCursor->getRegisterName(cg->comp()), cg->getAppendInstruction()->getOpCode().getOpCodeName(cg),
                     cg->getAppendInstruction());
             }
         } else
@@ -665,7 +664,6 @@ TR::Register *OMR::X86::TreeEvaluator::integerStoreEvaluator(TR::Node *node, TR:
 {
     TR::Node *valueChild = NULL;
     TR::Register *valueReg = NULL;
-    bool genLockedOpOutOfline = true;
     TR::Compilation *comp = cg->comp();
 
     bool usingCompressedPointers = false;
@@ -716,9 +714,6 @@ TR::Register *OMR::X86::TreeEvaluator::integerStoreEvaluator(TR::Node *node, TR:
 
     if (childIsConstant && (size <= 4 || IS_32BIT_SIGNED(childConstValue))) {
         cg->recursivelyDecReferenceCount(valueChild); // skip evaluation of entire subtree
-
-        TR::LabelSymbol *dstStored = NULL;
-        TR::RegisterDependencyConditions *deps = NULL;
 
         // Note that we can truncate to 32-bit here for all sizes, since only the
         // low order "size" bytes of the int will be used by the instruction,
@@ -897,7 +892,6 @@ TR::Register *OMR::X86::TreeEvaluator::istoreEvaluator(TR::Node *node, TR::CodeG
 {
     // TODO:AMD64: Fold this logic into integerStoreEvaluator and share it with AMD64's lstoreEvaluator.
     TR::Node *valueChild;
-    TR::Compilation *comp = cg->comp();
 
     if (node->getOpCode().isIndirect())
         valueChild = node->getSecondChild();
@@ -1005,7 +999,6 @@ TR::Register *OMR::X86::TreeEvaluator::SSE2ArraycmpEvaluator(TR::Node *node, TR:
     TR::Register *resultReg = cg->allocateRegister(TR_GPR);
     TR::Register *xmm1Reg = cg->allocateRegister(TR_FPR);
     TR::Register *xmm2Reg = cg->allocateRegister(TR_FPR);
-    TR::Machine *machine = cg->machine();
 
     Inst_Label(OP::label, node, startLabel, cg);
     Inst_RegReg(OP::MOVRegReg(), node, deltaReg, s1Reg, cg);
@@ -1115,10 +1108,6 @@ TR::Register *OMR::X86::TreeEvaluator::SSE2ArraycmpLenEvaluator(TR::Node *node, 
     TR::LabelSymbol *byteStart = generateLabelSymbol(cg);
     TR::LabelSymbol *byteLoop = generateLabelSymbol(cg);
     TR::LabelSymbol *qwordUnequal = generateLabelSymbol(cg);
-    TR::LabelSymbol *byteUnequal = generateLabelSymbol(cg);
-    TR::LabelSymbol *lessThanLabel = generateLabelSymbol(cg);
-    TR::LabelSymbol *greaterThanLabel = generateLabelSymbol(cg);
-    TR::LabelSymbol *equalLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *doneLabel = generateLabelSymbol(cg);
 
     startLabel->setStartInternalControlFlow();
@@ -1135,8 +1124,6 @@ TR::Register *OMR::X86::TreeEvaluator::SSE2ArraycmpLenEvaluator(TR::Node *node, 
     TR::Register *resultReg = cg->allocateRegister(TR_GPR);
     TR::Register *xmm1Reg = cg->allocateRegister(TR_FPR);
     TR::Register *xmm2Reg = cg->allocateRegister(TR_FPR);
-
-    TR::Machine *machine = cg->machine();
 
     if (cg->comp()->target().is32Bit() && strLenReg->getRegisterPair()) {
         // On 32-bit, the length is guaranteed to fit into the bottom 32 bits
@@ -1711,7 +1698,6 @@ void OMR::X86::TreeEvaluator::arrayCopy64BitPrimitiveInlineSmallSizeWithoutREPMO
      *       copy 72 or more bytes
      */
 
-    TR::LabelSymbol *copy16BytesLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *copy24ORMoreBytesLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *copy40ORMoreBytesLabel = generateLabelSymbol(cg);
     TR::LabelSymbol *copy72ORMoreBytesLabel = generateLabelSymbol(cg);
@@ -4144,7 +4130,6 @@ TR::Register *OMR::X86::TreeEvaluator::indirectCallEvaluator(TR::Node *node, TR:
     // If the method to be called is marked as an inline method, see if it can
     // actually be generated inline.
     //
-    TR::Compilation *comp = cg->comp();
     TR::Register *returnRegister = NULL;
     TR::MethodSymbol *symbol = node->getSymbol()->castToMethodSymbol();
     if (symbol->isVMInternalNative() || symbol->isJITInternalNative()) {
@@ -4198,8 +4183,6 @@ TR::Register *OMR::X86::TreeEvaluator::generateLEAForLoadAddr(TR::Node *node, TR
     TR::SymbolReference *symRef, TR::CodeGenerator *cg, bool isInternalPointer)
 {
     TR::Register *targetRegister;
-
-    TR::Compilation *comp = cg->comp();
 
     // memRef maybe not directly generated from symRef, for example symRef plus second child in analyzeLea
     //  So we need also check if it is an internal pointer when allocate regsiter
@@ -4488,7 +4471,6 @@ TR::Register *OMR::X86::TreeEvaluator::BBEndEvaluator(TR::Node *node, TR::CodeGe
     // this means we need to find out whether the next textual block is an
     // extension of this block.
     //
-    TR::Compilation *comp = cg->comp();
     TR::TreeTop *nextTT = cg->getCurrentEvaluationTreeTop()->getNextTreeTop();
 
     TR::X86FenceInstruction *instr = Inst_Fence(OP::fence, node,
@@ -4538,7 +4520,7 @@ TR::Register *OMR::X86::TreeEvaluator::BBEndEvaluator(TR::Node *node, TR::CodeGe
                 iterator = cg->getLiveDiscardableRegisters().erase(iterator);
                 regCursor->resetIsDiscardable();
                 if (debug("dumpRemat"))
-                    diagnostic(" %s", regCursor->getRegisterName(comp));
+                    diagnostic(" %s", regCursor->getRegisterName(cg->comp()));
             }
         }
     }
@@ -4818,7 +4800,6 @@ TR::Register *OMR::X86::TreeEvaluator::atomicorEvaluator(TR::Node *node, TR::Cod
 {
     TR_ASSERT(node->getOpCode().isIndirect(), "so far we only deal with indirect atomic or's");
 
-    TR::Node *addrChild = node->getFirstChild();
     TR::Node *valueChild = node->getSecondChild();
     TR::MemoryReference *mr = MRef_node(node, cg);
     mr->setRequiresLockPrefix();
@@ -5031,7 +5012,6 @@ TR::InstOpCode OMR::X86::TreeEvaluator::getNativeSIMDOpcode(TR::ILOpCodes opcode
     TR::DataType elementType = type.getVectorElementType();
 
     if (OMR::ILOpCode::isVectorOpCode(opcode)) {
-        bool isMaskOp = OMR::ILOpCode(opcode).isVectorMasked();
         switch (OMR::ILOpCode::getVectorOperation(opcode)) {
             case TR::vmrol:
             case TR::vrol:

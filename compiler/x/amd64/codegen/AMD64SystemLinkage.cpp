@@ -597,8 +597,6 @@ TR::Register *TR::AMD64SystemLinkage::buildVolatileAndReturnDependencies(TR::Nod
 //
 int32_t TR::AMD64SystemLinkage::buildArgs(TR::Node *callNode, TR::RegisterDependencyConditions *deps)
 {
-    TR::SymbolReference *methodSymRef = callNode->getSymbolReference();
-    TR::MethodSymbol *methodSymbol = methodSymRef->getSymbol()->castToMethodSymbol();
     TR::RealRegister::RegNum noReg = TR::RealRegister::NoReg;
     TR::RealRegister *espReal = machine()->getRealRegister(TR::RealRegister::esp);
     int32_t firstNodeArgument = callNode->getFirstArgumentIndex();
@@ -654,7 +652,6 @@ int32_t TR::AMD64SystemLinkage::buildArgs(TR::Node *callNode, TR::RegisterDepend
         TR::Register *vreg;
         vreg = cg()->evaluate(child);
 
-        bool needsStackOffsetUpdate = false;
         if (rregIndex != noReg) {
             // For NULL JNI reference parameters, it is possible that the NULL value will be evaluated into
             // a different register than the child.  In that case it is not necessary to copy the temporary scratch
@@ -692,8 +689,7 @@ int32_t TR::AMD64SystemLinkage::buildArgs(TR::Node *callNode, TR::RegisterDepend
 
 TR::Register *TR::AMD64SystemLinkage::buildIndirectDispatch(TR::Node *callNode)
 {
-    TR::SymbolReference *methodSymRef = callNode->getSymbolReference();
-    TR_ASSERT(methodSymRef->getSymbol()->castToMethodSymbol()->isComputed(),
+    TR_ASSERT(callNode->getSymbolReference()->getSymbol()->castToMethodSymbol()->isComputed(),
         "system linkage only supports computed indirect call for now %p\n", callNode);
 
     // Evaluate VFT
@@ -723,7 +719,7 @@ TR::Register *TR::AMD64SystemLinkage::buildIndirectDispatch(TR::Node *callNode)
 
     // Evaluate outgoing arguments on the system stack and build pre-conditions.
     //
-    int32_t memoryArgSize = buildArgs(callNode, callDeps);
+    buildArgs(callNode, callDeps);
 
     // Dispatch
     //
@@ -762,7 +758,7 @@ TR::Register *TR::AMD64SystemLinkage::buildDirectDispatch(TR::Node *callNode, bo
 
     // Evaluate outgoing arguments on the system stack and build pre-conditions.
     //
-    int32_t memoryArgSize = buildArgs(callNode, preDeps);
+    buildArgs(callNode, preDeps);
 
     // Build post-conditions.
     //
@@ -1000,7 +996,6 @@ void TR::AMD64SystemLinkage::setUpStackSizeForCallNode(TR::Node *node)
     OMR::Logger *log = comp()->log();
     bool trace = comp()->getOption(TR_TraceCG);
 
-    const TR::X86LinkageProperties &properties = getProperties();
     uint16_t intReg = 0, floatReg = 0;
     // AMD64 SysV ABI: The end of the input argument area shall be aligned on a 16 (32, if __m256 is passed on stack)
     // byte boundary. In other words, the value (%rsp + 8) is always a multiple of 16 (32) when control is transferred

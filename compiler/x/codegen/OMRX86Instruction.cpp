@@ -231,8 +231,6 @@ void TR::X86LabelInstruction::addPostDepsToOutlinedInstructionsBranch()
 
 void TR::X86LabelInstruction::assignRegisters(TR_RegisterKinds kindsToBeAssigned)
 {
-    TR::Compilation *comp = cg()->comp();
-
     if (kindsToBeAssigned & TR_GPR_Mask) {
         if (getDependencyConditions()) {
             // ----------------------
@@ -1254,7 +1252,6 @@ void TR::X86RegMaskRegInstruction::assignRegisters(TR_RegisterKinds kindsToBeAss
         TR_RegisterSizes secondRequestedRegSize = firstRequestedRegSize;
 
         bool regRegCopy = isRegRegMove();
-        OP::Mnemonic opCode = getOpCodeValue();
 
         if (getDependencyConditions()) {
             getDependencyConditions()->blockPreConditionRegisters();
@@ -1584,7 +1581,6 @@ void insertUnresolvedReferenceInstructionMemoryBarrier(TR::CodeGenerator *cg, in
 
     TR::Instruction *padInst = NULL;
     TR::Instruction *fenceInst = NULL;
-    TR::Instruction *lockPrefix = NULL;
 
     if (is5ByteFence) {
         // generate LOCK OR dword ptr [esp], 0

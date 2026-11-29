@@ -541,7 +541,6 @@ OMR::X86::EnlargementResult TR::X86LabelInstruction::enlarge(int32_t requestedEn
 
 int32_t TR::X86LabelInstruction::estimateBinaryLength(int32_t currentEstimate)
 {
-    TR::Compilation *comp = cg()->comp();
     if (getOpCode().isBranchOp()) {
         uint32_t immediateLength = 1;
         if (getOpCode().hasIntImmediate()) {
@@ -1546,8 +1545,6 @@ void TR::X86RegImmInstruction::addMetaDataForCodeAddress(uint8_t *cursor)
 
 uint8_t *TR::X86RegImmInstruction::generateOperand(uint8_t *cursor)
 {
-    TR::Compilation *comp = cg()->comp();
-
     uint8_t *modRM = cursor - 1;
     if (getOpCode().hasTargetRegisterIgnored() == 0) {
         applyTargetRegisterToModRMByte(modRM);
@@ -1609,11 +1606,11 @@ void TR::X86RegImmSymInstruction::addMetaDataForCodeAddress(uint8_t *cursor)
             (void *)cursor);
     }
 
-    TR::Symbol *symbol = getSymbolReference()->getSymbol();
     TR::SymbolType symbolKind = TR::SymbolType::typeClass;
     switch (getReloKind()) {
         case TR_ConstantPool:
-            TR_ASSERT(symbol->isConst() || symbol->isConstantPoolAddress(),
+            TR_ASSERT(getSymbolReference()->getSymbol()->isConst()
+                    || getSymbolReference()->getSymbol()->isConstantPoolAddress(),
                 "unknown symbol type for TR_ConstantPool relocation %p\n", this);
             cg()->addExternalRelocation(
                 TR::ExternalRelocation::create(cursor,
@@ -1626,7 +1623,8 @@ void TR::X86RegImmSymInstruction::addMetaDataForCodeAddress(uint8_t *cursor)
         case TR_ClassObject: {
             if (cg()->needClassAndMethodPointerRelocations()) {
                 // udeshs: this should be temporary??
-                TR_ASSERT(!(getSymbolReference()->isUnresolved() && !symbol->isClassObject()),
+                TR_ASSERT(
+                    !(getSymbolReference()->isUnresolved() && !getSymbolReference()->getSymbol()->isClassObject()),
                     "expecting a resolved symbol for this instruction class!\n");
 
                 *(int32_t *)cursor = (int32_t)TR::Compiler->cls.persistentClassPointerFromClassPointer(comp,
@@ -1647,7 +1645,7 @@ void TR::X86RegImmSymInstruction::addMetaDataForCodeAddress(uint8_t *cursor)
         } break;
         case TR_MethodObject:
         case TR_DataAddress:
-            TR_ASSERT(!(getSymbolReference()->isUnresolved() && !symbol->isClassObject()),
+            TR_ASSERT(!(getSymbolReference()->isUnresolved() && !getSymbolReference()->getSymbol()->isClassObject()),
                 "expecting a resolved symbol for this instruction class!\n");
 
             cg()->addExternalRelocation(
@@ -1729,8 +1727,6 @@ void TR::X86RegImmSymInstruction::addMetaDataForCodeAddress(uint8_t *cursor)
 
 uint8_t *TR::X86RegImmSymInstruction::generateOperand(uint8_t *cursor)
 {
-    TR::Compilation *comp = cg()->comp();
-
     uint8_t *modRM = cursor - 1;
     if (getOpCode().hasTargetRegisterIgnored() == 0) {
         applyTargetRegisterToModRMByte(modRM);
@@ -1867,7 +1863,6 @@ int32_t TR::X86MemInstruction::estimateBinaryLength(int32_t currentEstimate)
 OMR::X86::EnlargementResult TR::X86MemInstruction::enlarge(int32_t requestedEnlargementSize, int32_t maxEnlargementSize,
     bool allowPartialEnlargement)
 {
-    TR::Compilation *comp = cg()->comp();
     if ((maxEnlargementSize < requestedEnlargementSize && !allowPartialEnlargement) || requestedEnlargementSize < 1)
         return OMR::X86::EnlargementResult(0, 0);
 
@@ -2333,7 +2328,6 @@ int32_t TR::X86RegMemInstruction::estimateBinaryLength(int32_t currentEstimate)
 OMR::X86::EnlargementResult TR::X86RegMemInstruction::enlarge(int32_t requestedEnlargementSize,
     int32_t maxEnlargementSize, bool allowPartialEnlargement)
 {
-    TR::Compilation *comp = cg()->comp();
     if ((maxEnlargementSize < requestedEnlargementSize && !allowPartialEnlargement) || requestedEnlargementSize < 1)
         return OMR::X86::EnlargementResult(0, 0);
 
