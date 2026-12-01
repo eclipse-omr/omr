@@ -223,7 +223,7 @@ const char *
 MM_VerboseHandlerOutputStandard::getCycleType(uintptr_t type)
 {
 	const char* cycleType = NULL;
-	switch (type) {
+	switch (MM_GCExtensionsBase::getCleanCycleType(type)) {
 	case OMR_GC_CYCLE_TYPE_DEFAULT:
 		cycleType = "default";
 		break;
