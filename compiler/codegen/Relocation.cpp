@@ -438,6 +438,7 @@ const char *TR::ExternalRelocation::_externalRelocationTargetKindNames[TR_NumExt
     "TR_CallsiteTableEntryAddress (117)",
     "TR_MethodTypeTableEntryAddress (118)",
     "TR_ValidateMethodsFromClass (119)",
+    "TR_ConstantPoolAddress (120)",
 };
 
 uintptr_t TR::ExternalRelocation::_globalValueList[TR_NumGlobalValueItems] = {
