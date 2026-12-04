@@ -902,6 +902,18 @@ TR_StructureSubGraphNode *TR_RegionStructure::subNodeFromStructure(TR_Structure 
     return node;
 }
 
+// Replace the sub-structure 'from' with 'to' in this region.
+//
+// A region is numbered after its entry. If 'from' is the entry of this region and 'to' has a different number,
+// this region is renumbered to match 'to', and so is every ancestor region that is entered through this region
+// (each such ancestor has the same number, since it is numbered after the same entry block). The sub-graph nodes
+// for these regions in their parents, and the exit nodes of predecessor regions that exit to them, are renumbered
+// as well.
+//
+// The caller must already have retargeted any CFG edges that entered the old entry block so that they enter the
+// new entry block (the structure cannot repair the CFG), otherwise the data flow analyses, which key predecessor
+// information by the number of the sub-graph node, will not find it.
+//
 void TR_RegionStructure::replacePart(TR_Structure *from, TR_Structure *to)
 {
     // Find the sub-graph node for the sub-structure
@@ -914,8 +926,11 @@ void TR_RegionStructure::replacePart(TR_Structure *from, TR_Structure *to)
     }
 
     TR_ASSERT(node != NULL, "structure %d doesn't include replacee node %d", _nodeIndex, from->getNumber());
-    TR_ASSERT(node != getEntry() || _nodeIndex == to->getNumber(), "cannot replace the entry node in %d with node %d",
-        _nodeIndex, to->getNumber());
+
+    const bool replacesEntry = (node == getEntry());
+    const int32_t oldNumber = from->getNumber();
+    const int32_t newNumber = to->getNumber();
+
     node->setStructure(to);
     to->setParent(this);
     from->setParent(NULL); // The replaced structure is now detached
@@ -923,19 +938,108 @@ void TR_RegionStructure::replacePart(TR_Structure *from, TR_Structure *to)
     // If the node number has changed, replace the exit part in all predecessors
     // that are themselves regions.
     //
-    if (from->getNumber() != to->getNumber()) {
+    if (oldNumber != newNumber) {
         for (auto edge = node->getPredecessors().begin(); edge != node->getPredecessors().end(); ++edge) {
             TR_RegionStructure *pred = toStructureSubGraphNode((*edge)->getFrom())->getStructure()->asRegion();
             if (pred)
-                pred->replaceExitPart(from->getNumber(), to->getNumber());
+                pred->replaceExitPart(oldNumber, newNumber);
         }
         for (auto edge = node->getExceptionPredecessors().begin(); edge != node->getExceptionPredecessors().end();
              ++edge) {
             TR_RegionStructure *pred = toStructureSubGraphNode((*edge)->getFrom())->getStructure()->asRegion();
             if (pred)
-                pred->replaceExitPart(from->getNumber(), to->getNumber());
+                pred->replaceExitPart(oldNumber, newNumber);
         }
     }
+
+    // This region is numbered after its entry, so replacing the entry with a differently numbered structure
+    // renumbers this region, and any ancestor that is entered through this region.
+    //
+    if (replacesEntry && oldNumber != newNumber) {
+        TR_RegionStructure *region = this;
+        int32_t regionOldNumber = _nodeIndex;
+        region->renumberRegionAfterEntryReplacement(newNumber);
+
+        while (TR_RegionStructure *parent = region->getParent()) {
+            // Find the node for the region in its parent by structure, not by number, because the numbers
+            // are transiently inconsistent
+            //
+            TR_StructureSubGraphNode *parentNode;
+            TR_RegionStructure::Cursor pi(*parent);
+            for (parentNode = pi.getCurrent(); parentNode != NULL; parentNode = pi.getNext()) {
+                if (parentNode->getStructure() == region)
+                    break;
+            }
+            TR_ASSERT(parentNode != NULL, "structure %d doesn't include region %d", parent->getNumber(),
+                region->getNumber());
+            TR_ASSERT(parentNode->getNumber() == regionOldNumber, "node %d for region %d has unexpected number",
+                parentNode->getNumber(), regionOldNumber);
+
+            parentNode->setNumber(newNumber);
+
+            for (auto edge = parentNode->getPredecessors().begin(); edge != parentNode->getPredecessors().end();
+                 ++edge) {
+                TR_RegionStructure *pred = toStructureSubGraphNode((*edge)->getFrom())->getStructure()->asRegion();
+                if (pred)
+                    pred->replaceExitPart(regionOldNumber, newNumber);
+            }
+            for (auto edge = parentNode->getExceptionPredecessors().begin();
+                 edge != parentNode->getExceptionPredecessors().end(); ++edge) {
+                TR_RegionStructure *pred = toStructureSubGraphNode((*edge)->getFrom())->getStructure()->asRegion();
+                if (pred)
+                    pred->replaceExitPart(regionOldNumber, newNumber);
+            }
+
+            // If the region is not the entry of its parent, the parent's number is unaffected
+            //
+            if (parent->getEntry() != parentNode)
+                break;
+
+            regionOldNumber = parent->getNumber();
+            parent->renumberRegionAfterEntryReplacement(newNumber);
+            region = parent;
+        }
+
+        TR_ASSERT(_nodeIndex == getEntry()->getStructure()->getNumber(), "region %d number does not match entry %d",
+            _nodeIndex, getEntry()->getStructure()->getNumber());
+    }
+}
+
+// Called by replacePart when the entry of this region has been replaced by a structure numbered 'newNum'.
+// Sets the region number, and the number of the entry sub-graph node, to 'newNum'. Exit edges of this region that
+// target 'newNum' now target the new entry node, so they are converted to internal edges to the entry. The old
+// target's predecessor entry is removed first, because CFGEdge::setTo/setExceptionTo only add to the new target.
+//
+// This deliberately does not call renumber(), which recurses into the entry structure: when called from the loop
+// versioner the new entry structure does not have an entry of its own yet.
+//
+void TR_RegionStructure::renumberRegionAfterEntryReplacement(int32_t newNum)
+{
+    ListElement<TR::CFGEdge> *prev = NULL;
+    ListElement<TR::CFGEdge> *cur = _exitEdges.getListHead();
+    while (cur) {
+        ListElement<TR::CFGEdge> *next = cur->getNextElement();
+        TR::CFGEdge *edge = cur->getData();
+        if (edge->getTo()->getNumber() == newNum) {
+            TR::CFGEdgeList &excSuccs = edge->getFrom()->getExceptionSuccessors();
+            const bool isExceptionEdge = std::find(excSuccs.begin(), excSuccs.end(), edge) != excSuccs.end();
+
+            if (isExceptionEdge) {
+                edge->getTo()->removeExceptionPredecessor(edge);
+                edge->setExceptionTo(getEntry());
+            } else {
+                edge->getTo()->removePredecessor(edge);
+                edge->setTo(getEntry());
+            }
+            _exitEdges.removeNext(prev);
+        } else {
+            prev = cur;
+        }
+        cur = next;
+    }
+
+    _nodeIndex = newNum;
+    getEntry()->setNumber(newNum);
 }
 
 void TR_RegionStructure::replaceExitPart(int32_t fromNumber, int32_t toNumber)
