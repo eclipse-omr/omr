@@ -3288,6 +3288,8 @@ static TR_ExternalRelocationTargetKind getRelocationTargetKindFromSymbol(TR::Cod
         reloKind = TR_CallsiteTableEntryAddress;
     else if (cg->comp()->compileRelocatableCode() && sym->isMethodTypeTableEntry())
         reloKind = TR_MethodTypeTableEntryAddress;
+    else if (cg->comp()->compileRelocatableCode() && sym->isConstantPoolAddress())
+        reloKind = TR_ConstantPoolAddress;
     return reloKind;
 }
 
@@ -11581,6 +11583,10 @@ TR::Register *OMR::Z::TreeEvaluator::loadaddrEvaluator(TR::Node *node, TR::CodeG
                     cursor = generateRegLitRefInstruction(cg, TR::InstOpCode::getLoadOpCode(), node, targetRegister,
                         (uintptr_t)node->getSymbol()->getStaticSymbol()->getStaticAddress(),
                         TR_MethodTypeTableEntryAddress, NULL, NULL, NULL);
+                } else if (comp->compileRelocatableCode() && sym && sym->isConstantPoolAddress()) {
+                    cursor = generateRegLitRefInstruction(cg, TR::InstOpCode::getLoadOpCode(), node, targetRegister,
+                        (uintptr_t)node->getSymbol()->getStaticSymbol()->getStaticAddress(), TR_ConstantPoolAddress,
+                        NULL, NULL, NULL);
                 } else {
                     cursor = genLoadAddressConstant(cg, node,
                         (uintptr_t)node->getSymbol()->getStaticSymbol()->getStaticAddress(), targetRegister);

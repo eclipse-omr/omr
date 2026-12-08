@@ -339,7 +339,8 @@ typedef enum {
     TR_CallsiteTableEntryAddress = 117,
     TR_MethodTypeTableEntryAddress = 118,
     TR_ValidateMethodsFromClass = 119,
-    TR_NumExternalRelocationKinds = 120,
+    TR_ConstantPoolAddress = 120,
+    TR_NumExternalRelocationKinds = 121,
     TR_ExternalRelocationTargetKindMask = 0xff,
 } TR_ExternalRelocationTargetKind;
 

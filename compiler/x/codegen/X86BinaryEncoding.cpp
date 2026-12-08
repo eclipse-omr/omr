@@ -1612,9 +1612,9 @@ void TR::X86RegImmSymInstruction::addMetaDataForCodeAddress(uint8_t *cursor)
     TR::Symbol *symbol = getSymbolReference()->getSymbol();
     TR::SymbolType symbolKind = TR::SymbolType::typeClass;
     switch (getReloKind()) {
-        case TR_ConstantPool:
-            TR_ASSERT(symbol->isConst() || symbol->isConstantPoolAddress(),
-                "unknown symbol type for TR_ConstantPool relocation %p\n", this);
+        case TR_ConstantPoolAddress:
+            TR_ASSERT(symbol->isConstantPoolAddress(), "unknown symbol type for TR_ConstantPoolAddress relocation %p\n",
+                this);
             cg()->addExternalRelocation(
                 TR::ExternalRelocation::create(cursor,
                     (uint8_t *)getSymbolReference()->getOwningMethod(comp)->constantPool(),
@@ -2689,7 +2689,7 @@ void TR::AMD64RegImm64SymInstruction::addMetaDataForCodeAddress(uint8_t *cursor)
 
     } else {
         switch (getReloKind()) {
-            case TR_ConstantPool:
+            case TR_ConstantPoolAddress:
                 cg()->addExternalRelocation(
                     TR::ExternalRelocation::create(cursor,
                         (uint8_t *)getSymbolReference()->getOwningMethod(comp)->constantPool(),

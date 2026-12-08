@@ -5532,6 +5532,13 @@ static void addMetaDataForLoadAddressConstantFixed(TR::CodeGenerator *cg, TR::No
                 (uint8_t *)node->getSymbolReference(), NULL, TR_MethodTypeTableEntryAddress, cg);
             break;
         }
+
+        case TR_ConstantPoolAddress: {
+            relo = new (cg->trHeapMemory())
+                TR::BeforeBinaryEncodingExternalRelocation(firstInstruction, (uint8_t *)node->getSymbolReference(),
+                    (uint8_t *)(intptr_t)node->getInlinedSiteIndex(), TR_ConstantPoolAddress, cg);
+            break;
+        }
     }
 
     if (!relo) {

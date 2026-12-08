@@ -1451,6 +1451,10 @@ void OMR::Power::MemoryReference::accessStaticItem(TR::Node *node, TR::SymbolRef
             TR::Register *reg = _baseRegister = cg->allocateRegister();
             loadAddressConstant(cg, true, nodeForSymbol, 1, reg, NULL, false, TR_MethodTypeTableEntryAddress);
             return;
+        } else if (symbol->isConstantPoolAddress() && !ref->isUnresolved() && cg->comp()->compileRelocatableCode()) {
+            TR::Register *reg = _baseRegister = cg->allocateRegister();
+            loadAddressConstant(cg, true, nodeForSymbol, 1, reg, NULL, false, TR_ConstantPoolAddress);
+            return;
         } else {
             TR_ASSERT_FATAL(!comp->getOption(TR_UseSymbolValidationManager) || ref->isUnresolved(),
                 "SVM relocation unhandled");
@@ -1590,6 +1594,10 @@ void OMR::Power::MemoryReference::accessStaticItem(TR::Node *node, TR::SymbolRef
         } else if (symbol->isMethodTypeTableEntry() && !refIsUnresolved && cg->comp()->compileRelocatableCode()) {
             TR::Register *reg = _baseRegister = cg->allocateRegister();
             loadAddressConstant(cg, true, nodeForSymbol, 1, reg, NULL, false, TR_MethodTypeTableEntryAddress);
+            return;
+        } else if (symbol->isConstantPoolAddress() && !refIsUnresolved && cg->comp()->compileRelocatableCode()) {
+            TR::Register *reg = _baseRegister = cg->allocateRegister();
+            loadAddressConstant(cg, true, nodeForSymbol, 1, reg, NULL, false, TR_ConstantPoolAddress);
             return;
         } else if (refIsUnresolved || useUnresSnippetToAvoidRelo) {
             self()->setUnresolvedSnippet(
