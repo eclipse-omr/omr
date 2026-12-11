@@ -193,6 +193,7 @@ typedef enum MM_GCAllocationType {
 #define J9_MU_WALK_NEW_AND_REMEMBERED_ONLY 0x10
 #define J9_MU_WALK_IGNORE_NULL_ARRAYLET_LEAF 0x100
 #define J9_MU_WALK_PREINDEX_INTERFACE_FIELDS 0x200
+#define J9_MU_WALK_CLASSLOADER_CLASSES 0x400
 
 /* When changing the heap alignment below you need to check that the new alignment
  * is compatible with the requirements of compaction and concurrent mark.
