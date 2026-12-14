@@ -25,7 +25,6 @@
 #include <algorithm>
 
 #include "MemoryPoolLargeObjects.hpp"
-
 #include "AllocateDescription.hpp"
 #include "AtomicOperations.hpp"
 #include "CycleState.hpp"
@@ -188,6 +187,24 @@ MM_MemoryPoolLargeObjects::preCollect(MM_EnvironmentBase* env, bool systemGC, bo
 {
 	bool debug = _extensions->debugLOAFreelist;
 	double newLOARatio;
+
+	/* Guard or refresh _loaSize appropriately during cycle percolation / aborted scavenge recovery.
+	 * because the cycle is an aborted scavenge / percolated global GC,
+	 * the physical memory contraction (transferring from (LOA) _memoryPoolLargeObjects to (SOA)_memoryPoolSmallObjects)
+	 * might be skipped, deferred, or occurs out-of-order.
+	 */
+	if (_extensions->isScavengerBackOutFlagRaised() || env->_cycleState->_gcCode.isPercolateGC()) {
+		uintptr_t loaSize = 0;
+
+		if (NULL != _currentLOABase) {
+			void *oldAreaTop = _memorySubSpace->getHighAddress();
+			Assert_MM_true((uintptr_t)oldAreaTop >= (uintptr_t)_currentLOABase);
+			loaSize = (uintptr_t)oldAreaTop - (uintptr_t)_currentLOABase;
+		}
+		if (_loaSize != loaSize) {
+			_loaSize = loaSize;
+		}
+	}
 
 	/* Dont resize LOA if its a system GC */
 	if (!systemGC) {
@@ -436,6 +453,10 @@ MM_MemoryPoolLargeObjects::resetLOASize(MM_EnvironmentBase* env, double newLOARa
 	uintptr_t oldLOASize = _loaSize;
 	HeapResizeType resizeType = HEAP_NO_RESIZE;
 
+	/* Save pre-GC state so it can be rolled back if the collection is aborted before sweep */
+	_uncommittedOldLOASize = _loaSize;
+	_hasUncommittedReset = true;
+
 	/* Has LOA changed in size ? */
 	if (_currentLOARatio != newLOARatio) {
 
@@ -464,6 +485,21 @@ MM_MemoryPoolLargeObjects::resetLOASize(MM_EnvironmentBase* env, double newLOARa
 		_memorySubSpace->reportHeapResizeAttempt(env, resizeSize , resizeType, _memorySubSpace->getTypeFlags());
 	}
 }
+
+void
+MM_MemoryPoolLargeObjects::commitResetLOASize(MM_EnvironmentBase* env)
+{
+	_hasUncommittedReset = false;
+}
+
+void
+MM_MemoryPoolLargeObjects::rollbackResetLOASize(MM_EnvironmentBase* env)
+{
+	if (_hasUncommittedReset) {
+		/* Recalculate _soaSize, _currentLOARatio, and _currentLOABase from _uncommittedOldLOASize */
+		checkAndSetSizeForLOA(env, _uncommittedOldLOASize, 0);
+		_hasUncommittedReset = false;
+	}
 
 void
 MM_MemoryPoolLargeObjects::resetHeapStatistics(bool memoryPoolCollected)
@@ -993,6 +1029,10 @@ MM_MemoryPoolLargeObjects::redistributeFreeMemory(MM_EnvironmentBase* env, uintp
 	MM_HeapLinkedFreeHeader* freeListTail = NULL;
 	void* oldLOABase = _currentLOABase;
 
+	OMRPORT_ACCESS_FROM_ENVIRONMENT(env);
+	omrtty_printf("redistributeFreeMemory newOldAreaSize=%zu, _loaSize(old)=%zu, _soaSize(old)=%zu, _currentLOABase(old)=%zu, loaFree=%zu",
+			newOldAreaSize, _loaSize, _soaSize, _currentLOABase, _memoryPoolLargeObjects->getActualFreeMemorySize());
+
 	/* Calculate new LOA size based on current LOA ratio */
 	_loaSize = MM_Math::roundToCeiling(_extensions->heapAlignment, (uintptr_t)((float)newOldAreaSize * _currentLOARatio));
 
@@ -1025,6 +1065,9 @@ MM_MemoryPoolLargeObjects::redistributeFreeMemory(MM_EnvironmentBase* env, uintp
 			_memoryPoolLargeObjects->addFreeEntries(env, freeListHead, freeListTail, count, size);
 		}
 	}
+
+	omrtty_printf("redistributeFreeMemory _loaSize(new)=%zu, _soaSize(new)=%zu, _currentLOABase(new)=%zu, loaFree=%zu\n",
+			newOldAreaSize, _loaSize, _soaSize, _currentLOABase, _memoryPoolLargeObjects->getActualFreeMemorySize());
 
 	/* Verify all pools in valid state after we are done */
 	assume0(_memoryPoolSmallObjects->isMemoryPoolValid(env, true));

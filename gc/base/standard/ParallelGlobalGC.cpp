@@ -1128,6 +1128,24 @@ MM_ParallelGlobalGC::internalPreCollect(MM_EnvironmentBase *env, MM_MemorySubSpa
 }
 
 void
+MM_ParallelGlobalGC::abortCollection(MM_EnvironmentBase *env, CollectionAbortReason reason)
+{
+	MM_GlobalCollector::abortCollection(env, reason);
+
+	/* Roll back uncommitted tentative LOA resize if aborted prior to sweep */
+	if (_extensions->largeObjectArea) {
+		MM_MemorySpace *defaultMemorySpace = _extensions->heap->getDefaultMemorySpace();
+		if (NULL != defaultMemorySpace) {
+			MM_MemorySubSpace *tenureMemorySubspace = defaultMemorySpace->getTenureMemorySubSpace();
+			if (NULL != tenureMemorySubspace) {
+				MM_MemoryPoolLargeObjects *memoryPool = (MM_MemoryPoolLargeObjects *)tenureMemorySubspace->getMemoryPool();
+				memoryPool->rollbackResetLOASize(env);
+			}
+		}
+	}
+}
+
+void
 MM_ParallelGlobalGC::tenureMemoryPoolPostCollect(MM_EnvironmentBase *env)
 {
 	MM_MemorySpace *defaultMemorySpace = _extensions->heap->getDefaultMemorySpace();
@@ -1136,6 +1154,7 @@ MM_ParallelGlobalGC::tenureMemoryPoolPostCollect(MM_EnvironmentBase *env)
 	if (_extensions->largeObjectArea && _sweepScheme->isSweepCompleted(env)) {
 		/* resize LOA only when the sweep is completed (to avoid concurrent sweep's confusion due to the resize) */
 		MM_MemoryPoolLargeObjects *memoryPool = (MM_MemoryPoolLargeObjects *) tenureMemorySubspace->getMemoryPool();
+		memoryPool->commitResetLOASize(env);
 		memoryPool->resizeLOA(env);
 	}
 }
