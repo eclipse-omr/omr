@@ -863,6 +863,10 @@ int32_t OMR::SmallOptimizer::performOptimization(const OptimizationStrategy *opt
             if (comp()->getMethodSymbol()->hasVectorAPI() && !comp()->getOption(TR_DisableVectorAPIExpansion))
                 doThisOptimization = true;
         } break;
+        case IfLoopsAndReachabilityFence: {
+            if (comp()->mayHaveLoops() && comp()->getMethodSymbol()->hasReachabilityFence())
+                doThisOptimization = true;
+        } break;
         case IfKnownIdiomRecognitionOpportunity: {
             if (comp()->getMethodSymbol()->hasIdiomRecognitionOpportunities())
                 doThisOptimization = true;
