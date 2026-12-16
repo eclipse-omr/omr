@@ -97,9 +97,6 @@ private:
 	double _minLOAFreeRatio;
 	double *_loaFreeRatioHistory; /**<history of LOA free/total size ratio  for a past few global GCs */
 
-	/* Saved state for rolling back uncommitted resetLOASize on collection abort */
-	uintptr_t _uncommittedOldLOASize;
-	bool _hasUncommittedReset;
 
 	uintptr_t _soaObjectSizeLWM;
 
@@ -267,19 +264,6 @@ public:
 	virtual uintptr_t releaseFreeMemoryPages(MM_EnvironmentBase* env);
 
 	/**
-	 * Commit resetLOASize state once Sweep has completed and freelists are synchronized.
-	 * @param[in] env the current environment
-	 */
-
-	void commitResetLOASize(MM_EnvironmentBase* env);
-
-	/**
-	 * Roll back uncommitted resetLOASize state and recalculate _soaSize, _currentLOARatio,
-	 * and _currentLOABase from _uncommittedOldLOASize.
-	 */
-	void rollbackResetLOASize(MM_EnvironmentBase* env);
-
-	/**
 	 * Create a MemoryPoolLargeObjects object.
 	 */
 	MM_MemoryPoolLargeObjects(MM_EnvironmentBase* env, MM_MemoryPoolAddressOrderedListBase* largeObjectArea, MM_MemoryPoolAddressOrderedListBase* smallObjectArea)
@@ -294,8 +278,6 @@ public:
 		, _currentLOARatio(_extensions->largeObjectAreaInitialRatio)
 		, _minLOAFreeRatio(0)
 		, _loaFreeRatioHistory(NULL)
-		, _uncommittedOldLOASize(0)
-		, _hasUncommittedReset(false)
 		, _soaObjectSizeLWM(UDATA_MAX)
 		, _soaFreeBytesAfterLastGC(0)
 	{

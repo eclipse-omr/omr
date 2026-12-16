@@ -25,6 +25,7 @@
 #include <algorithm>
 
 #include "MemoryPoolLargeObjects.hpp"
+
 #include "AllocateDescription.hpp"
 #include "AtomicOperations.hpp"
 #include "CycleState.hpp"
@@ -39,22 +40,22 @@
 
 #define JVM_INITIALIZATION_COLLECTIONS 4
 
-
-/**
- * Called at the start of a global collect.
- * We use this broadcast event to update target LOA ratio for this collect
- */
-void
-reportGlobalGCIncrementStart(J9HookInterface** hook, uintptr_t eventNum, void* eventData, void* userData)
-{
-	MM_GlobalGCIncrementStartEvent* event = (MM_GlobalGCIncrementStartEvent*)eventData;
-	MM_EnvironmentBase* env = MM_EnvironmentBase::getEnvironment(event->currentThread);
-
-	((MM_MemoryPoolLargeObjects*)userData)->preCollect(env,
-													   env->_cycleState->_gcCode.isExplicitGC(),
-													   env->_cycleState->_gcCode.isAggressiveGC(),
-													   event->bytesRequested);
-}
+//
+///**
+// * Called at the start of a global collect.
+// * We use this broadcast event to update target LOA ratio for this collect
+// */
+//void
+//reportGlobalGCIncrementStart(J9HookInterface** hook, uintptr_t eventNum, void* eventData, void* userData)
+//{
+//	MM_GlobalGCIncrementStartEvent* event = (MM_GlobalGCIncrementStartEvent*)eventData;
+//	MM_EnvironmentBase* env = MM_EnvironmentBase::getEnvironment(event->currentThread);
+//
+//	((MM_MemoryPoolLargeObjects*)userData)->preCollect(env,
+//													   env->_cycleState->_gcCode.isExplicitGC(),
+//													   env->_cycleState->_gcCode.isAggressiveGC(),
+//													   event->bytesRequested);
+//}
 
 /**
  * Initialization
@@ -89,14 +90,14 @@ MM_MemoryPoolLargeObjects::initialize(MM_EnvironmentBase* env)
 	/* Ensure we always expand the heap by at least largeObjectMinimumSize bytes */
 	_extensions->heapExpansionMinimumSize = OMR_MAX(_extensions->heapExpansionMinimumSize, _extensions->largeObjectMinimumSize);
 
-
-	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
-	/* Register hook for global GC start - needed to trigger update of LOA
-	 * ratio at start of a collect.
-	 *
-	 * THIS MUST HAPPEN AFTER VERBOSE GC PRINTS LOA SIZE. IT MUST NOT HAPPEN ON SCAVENGES.
-	 */
-	(*mmPrivateHooks)->J9HookRegisterWithCallSite(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, OMR_GET_CALLSITE(), (void*)this);
+//
+//	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
+//	/* Register hook for global GC start - needed to trigger update of LOA
+//	 * ratio at start of a collect.
+//	 *
+//	 * THIS MUST HAPPEN AFTER VERBOSE GC PRINTS LOA SIZE. IT MUST NOT HAPPEN ON SCAVENGES.
+//	 */
+//	(*mmPrivateHooks)->J9HookRegisterWithCallSite(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, OMR_GET_CALLSITE(), (void*)this);
 
 	uintptr_t minimumFreeEntrySize = OMR_MAX(_memoryPoolLargeObjects->getMinimumFreeEntrySize(), _memoryPoolSmallObjects->getMinimumFreeEntrySize());
 	/* this memoryPool can be used by scavenger, maximum tlh size should be max(_extensions->tlhMaximumSize, _extensions->scavengerScanCacheMaximumSize) */
@@ -135,10 +136,10 @@ MM_MemoryPoolLargeObjects::initialize(MM_EnvironmentBase* env)
 void
 MM_MemoryPoolLargeObjects::tearDown(MM_EnvironmentBase* env)
 {
-	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
-
-	/* Unregister the global GC hooks for this instance */
-	(*mmPrivateHooks)->J9HookUnregister(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, (void*)this);
+//	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
+//
+//	/* Unregister the global GC hooks for this instance */
+//	(*mmPrivateHooks)->J9HookUnregister(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, (void*)this);
 
 	if (NULL != _memoryPoolSmallObjects) {
 		_memoryPoolSmallObjects->kill(env);
@@ -187,24 +188,6 @@ MM_MemoryPoolLargeObjects::preCollect(MM_EnvironmentBase* env, bool systemGC, bo
 {
 	bool debug = _extensions->debugLOAFreelist;
 	double newLOARatio;
-
-	/* Guard or refresh _loaSize appropriately during cycle percolation / aborted scavenge recovery.
-	 * because the cycle is an aborted scavenge / percolated global GC,
-	 * the physical memory contraction (transferring from (LOA) _memoryPoolLargeObjects to (SOA)_memoryPoolSmallObjects)
-	 * might be skipped, deferred, or occurs out-of-order.
-	 */
-	if (_extensions->isScavengerBackOutFlagRaised() || env->_cycleState->_gcCode.isPercolateGC()) {
-		uintptr_t loaSize = 0;
-
-		if (NULL != _currentLOABase) {
-			void *oldAreaTop = _memorySubSpace->getHighAddress();
-			Assert_MM_true((uintptr_t)oldAreaTop >= (uintptr_t)_currentLOABase);
-			loaSize = (uintptr_t)oldAreaTop - (uintptr_t)_currentLOABase;
-		}
-		if (_loaSize != loaSize) {
-			_loaSize = loaSize;
-		}
-	}
 
 	/* Dont resize LOA if its a system GC */
 	if (!systemGC) {
@@ -453,10 +436,6 @@ MM_MemoryPoolLargeObjects::resetLOASize(MM_EnvironmentBase* env, double newLOARa
 	uintptr_t oldLOASize = _loaSize;
 	HeapResizeType resizeType = HEAP_NO_RESIZE;
 
-	/* Save pre-GC state so it can be rolled back if the collection is aborted before sweep */
-	_uncommittedOldLOASize = _loaSize;
-	_hasUncommittedReset = true;
-
 	/* Has LOA changed in size ? */
 	if (_currentLOARatio != newLOARatio) {
 
@@ -485,21 +464,6 @@ MM_MemoryPoolLargeObjects::resetLOASize(MM_EnvironmentBase* env, double newLOARa
 		_memorySubSpace->reportHeapResizeAttempt(env, resizeSize , resizeType, _memorySubSpace->getTypeFlags());
 	}
 }
-
-void
-MM_MemoryPoolLargeObjects::commitResetLOASize(MM_EnvironmentBase* env)
-{
-	_hasUncommittedReset = false;
-}
-
-void
-MM_MemoryPoolLargeObjects::rollbackResetLOASize(MM_EnvironmentBase* env)
-{
-	if (_hasUncommittedReset) {
-		/* Recalculate _soaSize, _currentLOARatio, and _currentLOABase from _uncommittedOldLOASize */
-		checkAndSetSizeForLOA(env, _uncommittedOldLOASize, 0);
-		_hasUncommittedReset = false;
-	}
 
 void
 MM_MemoryPoolLargeObjects::resetHeapStatistics(bool memoryPoolCollected)
@@ -1029,10 +993,6 @@ MM_MemoryPoolLargeObjects::redistributeFreeMemory(MM_EnvironmentBase* env, uintp
 	MM_HeapLinkedFreeHeader* freeListTail = NULL;
 	void* oldLOABase = _currentLOABase;
 
-	OMRPORT_ACCESS_FROM_ENVIRONMENT(env);
-	omrtty_printf("redistributeFreeMemory newOldAreaSize=%zu, _loaSize(old)=%zu, _soaSize(old)=%zu, _currentLOABase(old)=%zu, loaFree=%zu",
-			newOldAreaSize, _loaSize, _soaSize, _currentLOABase, _memoryPoolLargeObjects->getActualFreeMemorySize());
-
 	/* Calculate new LOA size based on current LOA ratio */
 	_loaSize = MM_Math::roundToCeiling(_extensions->heapAlignment, (uintptr_t)((float)newOldAreaSize * _currentLOARatio));
 
@@ -1065,9 +1025,6 @@ MM_MemoryPoolLargeObjects::redistributeFreeMemory(MM_EnvironmentBase* env, uintp
 			_memoryPoolLargeObjects->addFreeEntries(env, freeListHead, freeListTail, count, size);
 		}
 	}
-
-	omrtty_printf("redistributeFreeMemory _loaSize(new)=%zu, _soaSize(new)=%zu, _currentLOABase(new)=%zu, loaFree=%zu\n",
-			newOldAreaSize, _loaSize, _soaSize, _currentLOABase, _memoryPoolLargeObjects->getActualFreeMemorySize());
 
 	/* Verify all pools in valid state after we are done */
 	assume0(_memoryPoolSmallObjects->isMemoryPoolValid(env, true));

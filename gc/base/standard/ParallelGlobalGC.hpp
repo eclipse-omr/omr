@@ -294,8 +294,6 @@ public:
 
 	virtual	uint32_t getGCTimePercentage(MM_EnvironmentBase *env);
 
-	virtual void abortCollection(MM_EnvironmentBase* env, CollectionAbortReason reason);
-
 	/**
  	* Request to create sweepPoolState class for pool
  	* @param  memoryPool memory pool to attach sweep state to
