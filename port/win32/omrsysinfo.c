@@ -898,26 +898,14 @@ omrsysinfo_get_number_CPUs_by_type(struct OMRPortLibrary *portLibrary, uintptr_t
 	return toReturn;
 }
 
-/* Paths for pdh memory counters. */
-#define MEMORY_COMMIT_LIMIT_COUNTER_PATH        "\\Memory\\Commit Limit"
-#define MEMORY_COMMITTED_BYTES_COUNTER_PATH     "\\Memory\\Committed Bytes"
-#define MEMORY_CACHE_BYTES_COUNTER_PATH         "\\Memory\\Cache Bytes"
-
 int32_t
 omrsysinfo_get_memory_info(struct OMRPortLibrary *portLibrary, struct J9MemoryInfo *memInfo, ...)
 {
 	int32_t rc = -1;
 
 	MEMORYSTATUSEX aMemStatusEx = {0};
-
-	/* Handles for pdh memory counters. */
-	PDH_HCOUNTER memoryCommitLimitCounter = NULL;
-	PDH_HCOUNTER memoryCommittedBytesCounter = NULL;
-	PDH_HCOUNTER memoryCacheBytesCounter = NULL;
-	/* Handle for querying pdh performance data. */
-	PDH_HQUERY statsHandle = NULL;
-	PDH_STATUS status = ERROR_SUCCESS;
-	PDH_RAW_COUNTER counterValue = {PDH_CSTATUS_INVALID_DATA, {0, 0}, 0, 0, 0};
+	PERFORMANCE_INFORMATION perfInfo = {0};
+	uint64_t pageSize = 0;
 
 	Trc_PRT_sysinfo_get_memory_info_Entered();
 
@@ -950,73 +938,19 @@ omrsysinfo_get_memory_info(struct OMRPortLibrary *portLibrary, struct J9MemoryIn
 	memInfo->totalVirtual = (uint64_t)aMemStatusEx.ullTotalVirtual;
 	memInfo->availVirtual = (uint64_t)aMemStatusEx.ullAvailVirtual;
 
-	/* Create pdh handle for managing the performance data collection. */
-	status = PdhOpenQuery(NULL, (DWORD_PTR)NULL, (PDH_HQUERY *)&statsHandle);
-	if (ERROR_SUCCESS != status) {
-		Trc_PRT_sysinfo_get_memory_info_pdhOpenQueryFailed(status);
+	/* GetPerformanceInfo() reports sizes in pages. It provides the system commit limit, the amount of
+	 * memory currently committed and the size of the system cache (as shown by Task Manager), without
+	 * the cost of setting up a PDH query.
+	 */
+	if (!GetPerformanceInfo(&perfInfo, sizeof(perfInfo))) {
 		Trc_PRT_sysinfo_get_memory_info_Exit(OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO);
 		return OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO;
 	}
 
-	status = PdhAddCounter(statsHandle,
-						   MEMORY_COMMIT_LIMIT_COUNTER_PATH,
-						   (DWORD_PTR)NULL,
-						   &memoryCommitLimitCounter);
-	if (ERROR_SUCCESS != status) {
-		Trc_PRT_sysinfo_get_memory_info_failedAddingCounter("Commit Limit", status);
-		Trc_PRT_sysinfo_get_memory_info_Exit(OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO);
-		PdhCloseQuery(statsHandle);
-		return OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO;
-	}
-
-	status = PdhAddCounter(statsHandle,
-						   MEMORY_COMMITTED_BYTES_COUNTER_PATH,
-						   (DWORD_PTR)NULL,
-						   &memoryCommittedBytesCounter);
-	if (ERROR_SUCCESS != status) {
-		Trc_PRT_sysinfo_get_memory_info_failedAddingCounter("Committed Bytes", status);
-		Trc_PRT_sysinfo_get_memory_info_Exit(OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO);
-		PdhCloseQuery(statsHandle);
-		return OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO;
-	}
-
-	status = PdhAddCounter(statsHandle,
-						   MEMORY_CACHE_BYTES_COUNTER_PATH,
-						   (DWORD_PTR)NULL,
-						   &memoryCacheBytesCounter);
-	if (ERROR_SUCCESS != status) {
-		Trc_PRT_sysinfo_get_memory_info_failedAddingCounter("Cache Bytes", status);
-		Trc_PRT_sysinfo_get_memory_info_Exit(OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO);
-		PdhCloseQuery(statsHandle);
-		return OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO;
-	}
-
-	/* Collect the current raw data value for all counters in the usage stats query. */
-	status = PdhCollectQueryData(statsHandle);
-	if (ERROR_SUCCESS != status) {
-		Trc_PRT_sysinfo_get_memory_info_dataQueryFailed();
-		Trc_PRT_sysinfo_get_memory_info_Exit(OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO);
-		PdhCloseQuery(statsHandle);
-		return OMRPORT_ERROR_SYSINFO_ERROR_READING_MEMORY_INFO;
-	}
-
-	status = PdhGetRawCounterValue(memoryCommitLimitCounter, (LPDWORD)NULL, &counterValue);
-	if ((ERROR_SUCCESS == status) && ((PDH_CSTATUS_VALID_DATA == counterValue.CStatus) ||
-									  (PDH_CSTATUS_NEW_DATA == counterValue.CStatus))) {
-		memInfo->totalSwap = counterValue.FirstValue;
-	}
-
-	status = PdhGetRawCounterValue(memoryCommittedBytesCounter, (LPDWORD)NULL, &counterValue);
-	if ((ERROR_SUCCESS == status) && ((PDH_CSTATUS_VALID_DATA == counterValue.CStatus) ||
-									  (PDH_CSTATUS_NEW_DATA == counterValue.CStatus))) {
-		memInfo->availSwap = (memInfo->totalSwap - counterValue.FirstValue);
-	}
-
-	status = PdhGetRawCounterValue(memoryCacheBytesCounter, (LPDWORD)NULL, &counterValue);
-	if ((ERROR_SUCCESS == status) && ((PDH_CSTATUS_VALID_DATA == counterValue.CStatus) ||
-									  (PDH_CSTATUS_NEW_DATA == counterValue.CStatus))) {
-		memInfo->cached = counterValue.FirstValue;
-	}
+	pageSize = (uint64_t)perfInfo.PageSize;
+	memInfo->totalSwap = (uint64_t)perfInfo.CommitLimit * pageSize;
+	memInfo->availSwap = memInfo->totalSwap - ((uint64_t)perfInfo.CommitTotal * pageSize);
+	memInfo->cached = (uint64_t)perfInfo.SystemCache * pageSize;
 	/* Note that Windows does not have 'buffered memory' and hence, memInfo->buffered remains -1. */
 
 	memInfo->timestamp = (portLibrary->time_nano_time(portLibrary) / NANOSECS_PER_USEC);
@@ -1026,7 +960,6 @@ omrsysinfo_get_memory_info(struct OMRPortLibrary *portLibrary, struct J9MemoryIn
 	memInfo->hostBuffered = memInfo->buffered;
 
 	Trc_PRT_sysinfo_get_memory_info_Exit(0);
-	PdhCloseQuery(statsHandle);
 	return 0;
 }
 
