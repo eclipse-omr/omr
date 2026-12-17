@@ -3145,7 +3145,8 @@ void TR_ExceptionCheckMotion::analyzeNodeToInitializeGenAndKillSets(TR::TreeTop 
                          node->getLocalIndex()) /* &&
                                                        !_optimisticOptSetInfo[blockNum]->get(node->getLocalIndex()) */
                         || _divCheckKilled->get(blockNum) || nodeKilledByChild)
-                    && !checkIfNodeCanSurvive(node->getFirstChild()->getSecondChild(), _dividesThatSurvive)) {
+                    && (isNodeValueZero(node->getFirstChild()->getSecondChild())
+                        || !checkIfNodeCanSurvive(node->getFirstChild()->getSecondChild(), _dividesThatSurvive))) {
                     _killedGenExprs[blockNum]->set(node->getLocalIndex());
                     _nullCheckKilled->set(blockNum);
                     _resolveCheckKilled->set(blockNum);
