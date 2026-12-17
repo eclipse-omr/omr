@@ -311,6 +311,10 @@ public:
 
     void setHasIdiomRecognitionOpportunities(bool b) { _methodFlags2.set(HasIdiomRecognitionOpportunities, b); }
 
+    bool hasReachabilityFence() { return _methodFlags2.testAny(HasReachabilityFence); }
+
+    void setHasReachabilityFence(bool b) { _methodFlags2.set(HasReachabilityFence, b); }
+
     int32_t getNumberOfBackEdges();
 
     bool canDirectNativeCall() { return _properties.testAny(CanDirectNativeCall); }

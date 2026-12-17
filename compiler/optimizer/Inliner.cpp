@@ -4427,6 +4427,9 @@ static void updateCallersFlags(TR::ResolvedMethodSymbol *callerSymbol, TR::Resol
     if (calleeSymbol->hasIdiomRecognitionOpportunities())
         callerSymbol->setHasIdiomRecognitionOpportunities(true);
 
+    if (calleeSymbol->hasReachabilityFence())
+        callerSymbol->setHasReachabilityFence(true);
+
     if (calleeSymbol->hasExceptionHandlers())
         callerSymbol->setHasExceptionHandlers(true);
 

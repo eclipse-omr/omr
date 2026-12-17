@@ -140,6 +140,7 @@ enum {
     IfLoopsAndNotCompileTimeSensitive, // If loops and compile time is not that important
     IfKnownIdiomRecognitionOpportunity,
     IfNotKnownIdiomRecognitionOpportunity,
+    IfLoopsAndReachabilityFence, // Method has loops and (possibly inlined) calls to Reference.reachabilityFence
     MarkLastRun
 };
 
