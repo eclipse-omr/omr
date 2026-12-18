@@ -1130,6 +1130,13 @@ bool TR_ForwardDFSetAnalysis<Container *>::analyzeNodeIfPredecessorsAnalyzed(TR_
                 typename TR_BasicDFSetAnalysis<Container *>::ExtraAnalysisInfo *predInfo
                     = this->getAnalysisInfo(predStructure);
                 Container *predBitVector = predInfo->getContainer(predInfo->_outSetInfo, node->getNumber());
+                // A missing container means the structure is inconsistent with the CFG (for example a region whose
+                // number no longer matches its entry). Fail the compilation rather than dereference NULL.
+                if (predBitVector == NULL) {
+                    TR::Compilation *comp = this->comp();
+                    comp->failCompilation<TR::CompilationException>(
+                        "missing out-set container for a bit-vector analysis predecessor");
+                }
                 compose(_currentInSetInfo, predBitVector);
             }
             firstPred = false;

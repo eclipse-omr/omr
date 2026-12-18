@@ -751,6 +751,9 @@ private:
     // must exist. This method returns non-null.
     TR_StructureSubGraphNode *subNodeFromStructure(TR_Structure *);
 
+    // Used by replacePart when the entry of this region is replaced by a structure with a different number
+    void renumberRegionAfterEntryReplacement(int32_t newNum);
+
     // Implementation of extractUnconditionalExits(). Class definition is private
     // to Structure.cpp
     class ExitExtraction;
