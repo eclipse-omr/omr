@@ -963,6 +963,9 @@ TR::RealRegister *OMR::X86::Machine::reverseGPRSpillState(TR::Instruction *curre
         // while assigning non-linear control flow regions.
         //
         cg()->freeSpill(location, spillSize, 0);
+        if (!cg()->isFreeSpillListLocked()) {
+            spilledRegister->setBackingStorage(NULL);
+        }
     } else {
         instr = new (cg()->trHeapMemory())
             TR::X86MemRegInstruction(currentInstruction, OP::SMemReg(), tempMR, targetRegister, cg());
@@ -1545,6 +1548,9 @@ TR::RegisterDependencyConditions *OMR::X86::Machine::createDepCondForLiveGPRs()
 {
     int32_t i, c = 0;
 
+    // Also capture k1-k7 (k0 is never allocated). Otherwise a live mask is not restored after out-of-line code that
+    // spills and reloads it around a call.
+    //
     // Calculate number of register dependencies required.  This step is not really necessary, but
     // it is space conscious.
     //
@@ -1553,6 +1559,15 @@ TR::RegisterDependencyConditions *OMR::X86::Machine::createDepCondForLiveGPRs()
         if (realReg->getState() == TR::RealRegister::Assigned || realReg->getState() == TR::RealRegister::Free
             || realReg->getState() == TR::RealRegister::Blocked)
             c++;
+    }
+
+    if (cg()->supportsOpMaskRegisters()) {
+        for (i = TR::RealRegister::k1; i <= TR::RealRegister::k7; i++) {
+            TR::RealRegister *realReg = getRealRegister((TR::RealRegister::RegNum)i);
+            if (realReg->getState() == TR::RealRegister::Assigned || realReg->getState() == TR::RealRegister::Free
+                || realReg->getState() == TR::RealRegister::Blocked)
+                c++;
+        }
     }
 
     TR::RegisterDependencyConditions *deps = NULL;
@@ -1575,6 +1590,27 @@ TR::RegisterDependencyConditions *OMR::X86::Machine::createDepCondForLiveGPRs()
                     cg()->stopUsingRegister(virtReg);
                 virtReg->incTotalUseCount();
                 virtReg->incFutureUseCount();
+            }
+        }
+
+        if (cg()->supportsOpMaskRegisters()) {
+            for (i = TR::RealRegister::k1; i <= TR::RealRegister::k7; i++) {
+                TR::RealRegister *realReg = getRealRegister((TR::RealRegister::RegNum)i);
+                if (realReg->getState() == TR::RealRegister::Assigned || realReg->getState() == TR::RealRegister::Free
+                    || realReg->getState() == TR::RealRegister::Blocked) {
+                    TR::Register *virtReg;
+                    if (realReg->getState() == TR::RealRegister::Free) {
+                        virtReg = cg()->allocateRegister(TR_VMR);
+                        virtReg->setPlaceholderReg();
+                    } else {
+                        virtReg = realReg->getAssignedRegister();
+                    }
+                    deps->addPostCondition(virtReg, realReg->getRegisterNumber(), cg());
+                    if (virtReg->isPlaceholderReg())
+                        cg()->stopUsingRegister(virtReg);
+                    virtReg->incTotalUseCount();
+                    virtReg->incFutureUseCount();
+                }
             }
         }
     }

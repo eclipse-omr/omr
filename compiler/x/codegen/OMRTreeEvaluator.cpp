@@ -6103,7 +6103,10 @@ TR::Register *OMR::X86::TreeEvaluator::msplatsEvaluator(TR::Node *node, TR::Code
     TR_ASSERT_FATAL(false, "msplatsEvaluator is only supported on 64-bit");
 #endif
 
-    if (resultReg->getKind() == TR_VMR && boolNode->getOpCode().isLoadConst()) {
+    // kxnor sets at least 8 bits, so an all-true constant mask with fewer than 8 lanes must take the general path,
+    // which limits the value to numLanes bits.
+    if (resultReg->getKind() == TR_VMR && boolNode->getOpCode().isLoadConst()
+        && (boolNode->getInt() == 0 || numLanes >= 8)) {
         OP::Mnemonic maskOpcode = OP::KXORWRegRegReg;
 
         if (boolNode->getInt() != 0) {
@@ -6154,7 +6157,7 @@ TR::Register *OMR::X86::TreeEvaluator::msplatsEvaluator(TR::Node *node, TR::Code
         Inst_RegReg(OP::CMOVNERegReg(), node, maskGPR, tmpGPR, cg);
 
         if (resultReg->getKind() == TR_VMR) {
-            TR::InstOpCode movOpcode = (numLanes > 16) ? OP::KMOVQRegMask : OP::KMOVWRegMask;
+            TR::InstOpCode movOpcode = (numLanes > 16) ? OP::KMOVQMaskReg : OP::KMOVWMaskReg;
             Inst_RegReg(movOpcode.getMnemonic(), node, resultReg, maskGPR, cg);
         } else {
             Inst_RegReg(OP::MOVQRegReg8, node, resultReg, maskGPR, cg);
@@ -6440,6 +6443,28 @@ TR::Register *OMR::X86::TreeEvaluator::mloadiFromArrayEvaluator(TR::Node *node, 
             break;
     }
 
+    if (cg->supportsOpMaskRegisters()) {
+        // A mask has one bit per lane whatever the element type, so convert the boolean bytes directly. vpmovb2m
+        // copies the top bit of each byte, so shift the boolean from bit 0 up first.
+        TR::CPU *cpu = &cg->comp()->target().cpu;
+        TR::InstOpCode shiftOp = OP::PSLLQRegImm1;
+        TR::InstOpCode b2mOp = OP::VPMOVB2MRegReg;
+        OMR::X86::Encoding shiftEncoding = shiftOp.getSIMDEncoding(cpu, TR::VectorLength128);
+        OMR::X86::Encoding b2mEncoding = b2mOp.getSIMDEncoding(cpu, TR::VectorLength128);
+        TR_ASSERT_FATAL(shiftEncoding != OMR::X86::Bad, "No suitable encoding form for psllq opcode");
+        TR_ASSERT_FATAL(b2mEncoding != OMR::X86::Bad, "No suitable encoding form for vpmovb2m opcode");
+
+        Inst_RegImm(shiftOp.getMnemonic(), node, tmpReg, 7, cg, TR_NoRelocation, shiftEncoding);
+
+        TR::Register *maskResult = cg->allocateRegister(TR_VMR);
+        Inst_RegReg(b2mOp.getMnemonic(), node, maskResult, tmpReg, cg, b2mEncoding);
+
+        node->setRegister(maskResult);
+        cg->stopUsingRegister(tmpReg);
+        sourceMR->decNodeReferenceCounts(cg);
+        return maskResult;
+    }
+
     // zero-extend each byte to the target element width (PMOVZXB*)
     // Int8 is already the right width - no expansion needed
     TR::InstOpCode expandOp = OP::bad;
@@ -6517,45 +6542,61 @@ TR::Register *OMR::X86::TreeEvaluator::mstoreiToArrayEvaluator(TR::Node *node, T
     TR::Node *storeValNode = node->getSecondChild();
     TR::Register *storeValReg = cg->evaluate(storeValNode);
     TR::Instruction *storeInstr = NULL;
-
-    // clamp each lane to 0xFF (true) or 0x00 (false) via result = 0 - storeValReg
-    // Float/Double use same-width integer sub (Int32/Int64) not SUBPS/SUBPD
     TR::Register *result = cg->allocateRegister(TR_VRF);
-    TR::InstOpCode xorOpcode = OP::PXORRegReg;
 
-    TR::DataType integralEt = (et == TR::Float) ? TR::Int32 : (et == TR::Double) ? TR::Int64 : et;
-    TR::InstOpCode subOpcode = VectorBinaryArithmeticOpCodesForReg[BinaryArithmeticSub][integralEt - 1];
-    OMR::X86::Encoding xorEncoding = xorOpcode.getSIMDEncoding(&cg->comp()->target().cpu, vl);
-    OMR::X86::Encoding subEncoding = subOpcode.getSIMDEncoding(&cg->comp()->target().cpu, vl);
-    TR_ASSERT_FATAL(xorEncoding != OMR::X86::Bad, "No suitable encoding for pxor opcode");
-    TR_ASSERT_FATAL(subEncoding != OMR::X86::Bad, "No suitable encoding for psub opcode");
-    Inst_RegReg(xorOpcode.getMnemonic(), node, result, result, cg, xorEncoding); // result = 0
-    Inst_RegReg(subOpcode.getMnemonic(), node, result, storeValReg, cg, subEncoding); // result = 0 - storeValReg
+    if (cg->supportsOpMaskRegisters()) {
+        TR_ASSERT_FATAL(storeValReg->getKind() == TR_VMR, "Expected a mask register when opmask registers are enabled");
 
-    // narrow element width down to one byte per lane using signed pack instructions
-    switch (et) {
-        case TR::Int64:
-        case TR::Double: {
-            // compact each qword: PSHUFD 0x08 moves low dwords of each qword to positions 0, 2
-            // so that PACKSSDW picks up one dword for each original qword lane
-            OMR::X86::Encoding shuffleEncoding
-                = TR::InstOpCode(OP::PSHUFDRegRegImm1).getSIMDEncoding(&cg->comp()->target().cpu, vl);
-            TR_ASSERT_FATAL(shuffleEncoding != OMR::X86::Bad, "No suitable encoding for pshufd opcode");
-            Inst_RegRegImm(OP::PSHUFDRegRegImm1, node, result, result, 0x08, cg, shuffleEncoding);
-            // deliberate fall-through
+        // Expand the mask to one byte per lane: vpmovm2b gives 0xFF/0x00, pabsb turns that into 0x01/0x00.
+        TR::CPU *cpu = &cg->comp()->target().cpu;
+        TR::InstOpCode m2bOp = OP::VPMOVM2BRegReg;
+        TR::InstOpCode absOp = OP::PABSBRegReg;
+        OMR::X86::Encoding m2bEncoding = m2bOp.getSIMDEncoding(cpu, TR::VectorLength128);
+        OMR::X86::Encoding absEncoding = absOp.getSIMDEncoding(cpu, TR::VectorLength128);
+        TR_ASSERT_FATAL(m2bEncoding != OMR::X86::Bad, "No suitable encoding for vpmovm2b opcode");
+        TR_ASSERT_FATAL(absEncoding != OMR::X86::Bad, "No suitable encoding for pabsb opcode");
+
+        Inst_RegReg(m2bOp.getMnemonic(), node, result, storeValReg, cg, m2bEncoding);
+        Inst_RegReg(absOp.getMnemonic(), node, result, result, cg, absEncoding);
+    } else {
+        // clamp each lane to 0x01 (true) or 0x00 (false) via result = 0 - storeValReg
+        // Float/Double use same-width integer sub (Int32/Int64) not SUBPS/SUBPD
+        TR::InstOpCode xorOpcode = OP::PXORRegReg;
+
+        TR::DataType integralEt = (et == TR::Float) ? TR::Int32 : (et == TR::Double) ? TR::Int64 : et;
+        TR::InstOpCode subOpcode = VectorBinaryArithmeticOpCodesForReg[BinaryArithmeticSub][integralEt - 1];
+        OMR::X86::Encoding xorEncoding = xorOpcode.getSIMDEncoding(&cg->comp()->target().cpu, vl);
+        OMR::X86::Encoding subEncoding = subOpcode.getSIMDEncoding(&cg->comp()->target().cpu, vl);
+        TR_ASSERT_FATAL(xorEncoding != OMR::X86::Bad, "No suitable encoding for pxor opcode");
+        TR_ASSERT_FATAL(subEncoding != OMR::X86::Bad, "No suitable encoding for psub opcode");
+        Inst_RegReg(xorOpcode.getMnemonic(), node, result, result, cg, xorEncoding); // result = 0
+        Inst_RegReg(subOpcode.getMnemonic(), node, result, storeValReg, cg, subEncoding); // result = 0 - storeValReg
+
+        // narrow element width down to one byte per lane using signed pack instructions
+        switch (et) {
+            case TR::Int64:
+            case TR::Double: {
+                // compact each qword: PSHUFD 0x08 moves low dwords of each qword to positions 0, 2
+                // so that PACKSSDW picks up one dword for each original qword lane
+                OMR::X86::Encoding shuffleEncoding
+                    = TR::InstOpCode(OP::PSHUFDRegRegImm1).getSIMDEncoding(&cg->comp()->target().cpu, vl);
+                TR_ASSERT_FATAL(shuffleEncoding != OMR::X86::Bad, "No suitable encoding for pshufd opcode");
+                Inst_RegRegImm(OP::PSHUFDRegRegImm1, node, result, result, 0x08, cg, shuffleEncoding);
+                // deliberate fall-through
+            }
+            case TR::Int32:
+            case TR::Float:
+                narrowPack(node, result, OP::PACKSSDWRegReg, xorOpcode.getMnemonic(), vl, cg); // dword -> word
+                // deliberate fall-through
+            case TR::Int16:
+                narrowPack(node, result, OP::PACKSSWBRegReg, xorOpcode.getMnemonic(), vl, cg); // word -> byte
+                // deliberate fall-through
+            case TR::Int8:
+                break;
+            default:
+                TR_ASSERT_FATAL(false, "mstoreiToArrayEvaluator: unsupported element type %d", (int32_t)et);
+                break;
         }
-        case TR::Int32:
-        case TR::Float:
-            narrowPack(node, result, OP::PACKSSDWRegReg, xorOpcode.getMnemonic(), vl, cg); // dword -> word
-            // deliberate fall-through
-        case TR::Int16:
-            narrowPack(node, result, OP::PACKSSWBRegReg, xorOpcode.getMnemonic(), vl, cg); // word -> byte
-            // deliberate fall-through
-        case TR::Int8:
-            break;
-        default:
-            TR_ASSERT_FATAL(false, "mstoreiToArrayEvaluator: unsupported element type %d", (int32_t)et);
-            break;
     }
 
     // store exactly lane number of bytes to the destination array
