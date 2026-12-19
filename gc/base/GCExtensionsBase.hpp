@@ -922,6 +922,16 @@ public:
 	 */
 	MMINLINE static MM_GCExtensionsBase* getExtensions(OMR_VM* omrVM) { return (MM_GCExtensionsBase*)omrVM->_gcOmrVMExtensions; }
 
+	/**
+	 * Get the cycle type without any state bits (such as OMR_GC_CYCLE_TYPE_STATE_UNSUCCESSFUL) set,
+	 * so it can be compared against the OMR_GC_CYCLE_TYPE_* values.
+	 * Use this on any cycle type that may have come from a cycle end event.
+	 *
+	 * @param[in] type the cycle type, possibly with state bits set
+	 * @return the cycle type with the state bits cleared
+	 */
+	MMINLINE static uintptr_t getCleanCycleType(uintptr_t type) { return type & ~(uintptr_t)OMR_GC_CYCLE_TYPE_STATE_UNSUCCESSFUL; }
+
 	MMINLINE OMR_VM* getOmrVM() { return _omrVM; }
 	MMINLINE void setOmrVM(OMR_VM* omrVM) { _omrVM = omrVM; }
 

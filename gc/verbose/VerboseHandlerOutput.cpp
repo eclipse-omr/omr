@@ -448,7 +448,7 @@ MM_VerboseHandlerOutput::handleCycleStart(J9HookInterface** hook, uintptr_t even
 	uint64_t currentTime = event->timestamp;
 	uint64_t previousTime = 0;
 
-	switch (env->_cycleState->_type) {
+	switch (MM_GCExtensionsBase::getCleanCycleType(env->_cycleState->_type)) {
 	case OMR_GC_CYCLE_TYPE_DEFAULT:
 		break;
 	case OMR_GC_CYCLE_TYPE_GLOBAL:
@@ -542,7 +542,7 @@ MM_VerboseHandlerOutput::handleCycleEnd(J9HookInterface** hook, uintptr_t eventN
 		writer->formatAndOutput(env, 0, "<cycle-end %s />", tagTemplate);
 	}
 
-	if ((OMR_GC_CYCLE_TYPE_GLOBAL == event->cycleType) && (FIXUP_NONE != event->fixHeapForWalkReason)) {
+	if ((OMR_GC_CYCLE_TYPE_GLOBAL == MM_GCExtensionsBase::getCleanCycleType(event->cycleType)) && (FIXUP_NONE != event->fixHeapForWalkReason)) {
 		uint64_t fixupDuration = event->fixHeapForWalkTime;
 		getTagTemplate(fixupTagTemplate, sizeof(fixupTagTemplate), omrtime_current_time_millis());
 		writer->formatAndOutput(env, 0, "<heap-fixup timems=\"%llu.%03llu\" reason=\"%s\"  %s />", fixupDuration / 1000, fixupDuration % 1000, getHeapFixupReasonString(event->fixHeapForWalkReason), fixupTagTemplate);
