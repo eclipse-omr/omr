@@ -525,7 +525,7 @@ omrthread_park_check_flags(omrthread_t thread)
  * @param[in] millis millis argument of the calling omrthread_park
  * @param[in] nanos nanos argument of the calling omrthread_park
  * @param[out] sleptDuration the elapsed time of sleep when sleep count is exhausted or the thread
- * is unparked
+ * is unparked. It never exceeds the timeout, if one is specified.
  *
  * @return 0 if the thread hasn't been unparked or timed out after spinning or sleeping
  * J9THREAD_INTERRUPTED if the thread was interrupted while parked<br>
@@ -545,7 +545,8 @@ omrthread_park_spin(omrthread_t self, int64_t millis, intptr_t nanos, uintptr_t 
 		uintptr_t count = 0;
 		uintptr_t parkSleepTime = lib->parkSleepTime;
 		uintptr_t parkSleepMultiplier = lib->parkSleepMultiplier;
-		uintptr_t timeout = (millis * 1000) + (nanos / 1000);
+		uint64_t timeout = (millis * 1000) + (nanos / 1000);
+		bool timed = (0 != millis) || (0 != nanos);
 		intptr_t totalSleepTime = 0;
 
 		if (OMRTHREAD_PARK_POLICY_SPIN == parkPolicy) {
@@ -555,6 +556,12 @@ omrthread_park_spin(omrthread_t self, int64_t millis, intptr_t nanos, uintptr_t 
 			}
 		} else if (OMRTHREAD_PARK_POLICY_SLEEP == parkPolicy) {
 			count = lib->parkSleepCount;
+			if (timed && (0 == timeout)) {
+				/* The timeout is less than the 1us resolution of the sleep. Skip the sleep and leave
+				 * the remaining nanoseconds to omrthread_park.
+				 */
+				count = 0;
+			}
 		}
 
 		for (uintptr_t i = 0; i < count; i++) {
@@ -564,14 +571,25 @@ omrthread_park_spin(omrthread_t self, int64_t millis, intptr_t nanos, uintptr_t 
 			}
 			if (OMRTHREAD_PARK_POLICY_SLEEP == parkPolicy) {
 				useconds_t sleepTime = OMR_MIN(((i * parkSleepMultiplier) + 1) * parkSleepTime, 999999);
+				if (timed) {
+					/* Do not sleep past the timeout. totalSleepTime < timeout here, otherwise the check
+					 * below would have ended the loop.
+					 */
+					sleepTime = (useconds_t)OMR_MIN((uint64_t)sleepTime, timeout - totalSleepTime);
+				}
 				totalSleepTime += sleepTime;
 				usleep(sleepTime);
 			} else if (OMRTHREAD_PARK_POLICY_SPIN == parkPolicy) {
 				VM_AtomicSupport::yieldCPU();
 			}
 
-			if (timeout && (*sleptDuration >= timeout)) {
-				rc = J9THREAD_TIMED_OUT;
+			if (timed && ((uint64_t)totalSleepTime >= timeout)) {
+				/* The timeout is only fully consumed if it has no sub-microsecond remainder.
+				 * Otherwise, omrthread_park waits for the remaining nanoseconds.
+				 */
+				if (0 == (nanos % 1000)) {
+					rc = J9THREAD_TIMED_OUT;
+				}
 				break;
 			}
 		}
