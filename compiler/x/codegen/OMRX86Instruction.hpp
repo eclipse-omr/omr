@@ -687,7 +687,6 @@ public:
         : TR::Instruction(node, op, cg, encoding)
         , _targetRegister(reg)
     {
-        TR::Compilation *comp = cg->comp();
         useRegister(reg);
         getOpCode().trackUpperBitsOnReg(reg, cg);
 
@@ -702,6 +701,7 @@ public:
             cg->clobberLiveDependentDiscardableRegisters(clob, reg);
 
             if (debug("dumpRemat")) {
+                TR::Compilation *comp = cg->comp();
                 diagnostic("---> Clobbering %s discardable register %s at instruction %p\n",
                     reg->getRematerializationInfo()->toString(comp), reg->getRegisterName(comp), this);
             }
@@ -722,7 +722,6 @@ public:
         : TR::Instruction(cond, node, op, cg, encoding)
         , _targetRegister(reg)
     {
-        TR::Compilation *comp = cg->comp();
         useRegister(reg);
         getOpCode().trackUpperBitsOnReg(reg, cg);
 
@@ -737,6 +736,7 @@ public:
             cg->clobberLiveDependentDiscardableRegisters(clob, reg);
 
             if (debug("dumpRemat")) {
+                TR::Compilation *comp = cg->comp();
                 diagnostic("---> Clobbering %s discardable register %s at instruction %p\n",
                     reg->getRematerializationInfo()->toString(comp), reg->getRegisterName(comp), this);
             }

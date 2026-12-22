@@ -187,7 +187,6 @@ void TR_X86CompareAnalyser::longOrderedCompareAndBranchAnalyser(TR::Node *root, 
     TR::Register *secondRegister = secondChild->getRegister();
     TR::ILOpCodes firstOp = firstChild->getOpCodeValue();
     TR::ILOpCodes secondOp = secondChild->getOpCodeValue();
-    TR::Compilation *comp = cg()->comp();
 
     bool firstIU2L = false;
     bool secondIU2L = false;
@@ -578,7 +577,6 @@ void TR_X86CompareAnalyser::longEqualityCompareAndBranchAnalyser(TR::Node *root,
     TR::Node *secondChild = root->getSecondChild();
     TR::Register *firstRegister = firstChild->getRegister();
     TR::Register *secondRegister = secondChild->getRegister();
-    TR::Compilation *comp = cg()->comp();
     TR::LabelSymbol *startLabel = TR::LabelSymbol::create(cg()->trHeapMemory(), cg());
     TR::LabelSymbol *endLabel = TR::LabelSymbol::create(cg()->trHeapMemory(), cg());
     startLabel->setStartInternalControlFlow();
@@ -798,7 +796,6 @@ TR::Register *TR_X86CompareAnalyser::longOrderedBooleanAnalyser(TR::Node *root, 
     TR::Node *secondChild = root->getSecondChild();
     TR::Register *firstRegister = firstChild->getRegister();
     TR::Register *secondRegister = secondChild->getRegister();
-    TR::Compilation *comp = cg()->comp();
 
     setInputs(firstChild, firstRegister, secondChild, secondRegister, true);
 
@@ -894,7 +891,6 @@ TR::Register *TR_X86CompareAnalyser::longCMPAnalyser(TR::Node *root)
     TR::Node *secondChild = root->getSecondChild();
     TR::Register *firstRegister = firstChild->getRegister();
     TR::Register *secondRegister = secondChild->getRegister();
-    TR::Compilation *comp = cg()->comp();
     setInputs(firstChild, firstRegister, secondChild, secondRegister, true);
 
     if (cg()->whichChildToEvaluate(root) == 0) {

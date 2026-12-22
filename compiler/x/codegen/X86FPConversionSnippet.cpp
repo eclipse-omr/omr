@@ -84,8 +84,6 @@ uint8_t *TR::X86FPConvertToIntSnippet::genFPConversion(uint8_t *buffer)
     TR::RealRegister *targetRegister = toRealRegister(_convertInstruction->getTargetRegister());
     TR::RealRegister::RegNum targetReg = targetRegister->getRegisterNumber();
 
-    TR::Machine *machine = cg()->machine();
-
     TR_ASSERT(cg()->getProperties().getIntegerReturnRegister() == TR::RealRegister::eax,
         "Only support integer return in eax");
 
@@ -218,7 +216,6 @@ void TR_Debug::print(OMR::Logger *log, TR::X86FPConvertToIntSnippet *snippet)
 uint32_t TR::X86FPConvertToIntSnippet::getLength(int32_t estimatedSnippetStart)
 {
     uint32_t length = 11;
-    TR::Machine *machine = cg()->machine();
 
     if (toRealRegister(_convertInstruction->getTargetRegister())->getRegisterNumber() != TR::RealRegister::eax) {
         // MOV   R, eax

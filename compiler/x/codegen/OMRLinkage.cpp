@@ -90,7 +90,6 @@ void OMR::X86::Linkage::mapCompactedStack(TR::ResolvedMethodSymbol *method)
 
     uint8_t pointerSize = linkage.getPointerSize();
     uint8_t pointerShift = linkage.getPointerShift();
-    uint8_t parmSlotSize = linkage.getParmSlotSize();
     uint8_t parmSlotShift = linkage.getParmSlotShift();
     uint8_t scalarTempShift = parmSlotShift;
 
@@ -317,7 +316,6 @@ void OMR::X86::Linkage::mapStack(TR::ResolvedMethodSymbol *method)
 
     uint8_t pointerSize = linkage.getPointerSize();
     uint8_t pointerShift = linkage.getPointerShift();
-    uint8_t parmSlotSize = linkage.getParmSlotSize();
     uint8_t parmSlotShift = linkage.getParmSlotShift();
     uint8_t scalarTempShift = parmSlotShift;
 

@@ -713,7 +713,6 @@ void OMR::X86::MemoryReference::assignRegisters(TR::Instruction *currentInstruct
 {
     TR::RealRegister *assignedBaseRegister = NULL;
     TR::RealRegister *assignedIndexRegister;
-    TR::UnresolvedDataSnippet *snippet = getUnresolvedDataSnippet();
 
     if (_baseRegister != NULL) {
         if (_baseRegister == cg->machine()->getRealRegister(TR::RealRegister::vfp)) {
@@ -978,7 +977,6 @@ OMR::X86::EnlargementResult OMR::X86::MemoryReference::enlarge(TR::CodeGenerator
     if (!disableMemRefExpansion)
         return OMR::X86::EnlargementResult(0, 0);
 
-    int32_t growth = 0;
     if (!isForceWideDisplacement()) {
         int32_t currentEncodingAllocation = self()->estimateBinaryLength(containingInstruction, cg);
         int32_t currentPatchSize = self()->getBinaryLengthLowerBound(cg);

@@ -190,7 +190,6 @@ TR::RegisterDependencyConditions *TR_OutlinedInstructions::formEvaluatedArgument
     TR::RegisterDependencyConditions *depConds = NULL;
 
     if (c) {
-        TR::Machine *machine = _cg->machine();
         depConds = RegDeps(0, c, _cg);
 
         for (i = _callNode->getFirstArgumentIndex(); i < _callNode->getNumChildren(); i++) {

@@ -93,7 +93,6 @@ OMR::X86::RegisterDependencyConditions::RegisterDependencyConditions(TR::Node *n
     TR::Register *copyReg = NULL;
     TR::Register *highCopyReg = NULL;
     List<TR::Register> registers(cg->trMemory());
-    TR::Machine *machine = cg->machine();
     TR::Compilation *comp = cg->comp();
 
     int32_t numLongs = 0;
@@ -268,8 +267,6 @@ OMR::X86::RegisterDependencyConditions::RegisterDependencyConditions(TR::Node *n
 uint32_t OMR::X86::RegisterDependencyConditions::unionDependencies(TR::RegisterDependencyGroup *deps, uint32_t cursor,
     TR::Register *vr, TR::RealRegister::RegNum rr, TR::CodeGenerator *cg, uint8_t flag, bool isAssocRegDependency)
 {
-    TR::Machine *machine = cg->machine();
-
     // If vr is already in deps, combine the existing association with rr.
     //
     if (vr) {
@@ -306,7 +303,7 @@ uint32_t OMR::X86::RegisterDependencyConditions::unionDependencies(TR::RegisterD
                     deps->setDependencyInfo(candidate, vr, max, cg, flag, isAssocRegDependency);
                 } else if (max == TR::RealRegister::ByteReg) {
                     // Specific regs are stronger than ByteReg
-                    TR_ASSERT(min <= machine->getLast8BitGPR(),
+                    TR_ASSERT(min <= cg->machine()->getLast8BitGPR(),
                         "Only byte registers are compatible with ByteReg dependency");
                     deps->setDependencyInfo(candidate, vr, min, cg, flag, isAssocRegDependency);
                 } else {
@@ -338,7 +335,6 @@ uint32_t OMR::X86::RegisterDependencyConditions::unionRealDependencies(TR::Regis
     uint32_t cursor, TR::Register *vr, TR::RealRegister::RegNum rr, TR::CodeGenerator *cg, uint8_t flag,
     bool isAssocRegDependency)
 {
-    TR::Machine *machine = cg->machine();
     // A vmThread/ebp dependency can be ousted by any other ebp dependency.
     // This situation should only occur when ebp is assigned as a global register.
     static TR::RealRegister::RegNum vmThreadRealRegisterIndex = TR::RealRegister::ebp;
