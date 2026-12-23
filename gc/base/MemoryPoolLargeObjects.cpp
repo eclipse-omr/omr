@@ -40,22 +40,22 @@
 
 #define JVM_INITIALIZATION_COLLECTIONS 4
 
-
-/**
- * Called at the start of a global collect.
- * We use this broadcast event to update target LOA ratio for this collect
- */
-void
-reportGlobalGCIncrementStart(J9HookInterface** hook, uintptr_t eventNum, void* eventData, void* userData)
-{
-	MM_GlobalGCIncrementStartEvent* event = (MM_GlobalGCIncrementStartEvent*)eventData;
-	MM_EnvironmentBase* env = MM_EnvironmentBase::getEnvironment(event->currentThread);
-
-	((MM_MemoryPoolLargeObjects*)userData)->preCollect(env,
-													   env->_cycleState->_gcCode.isExplicitGC(),
-													   env->_cycleState->_gcCode.isAggressiveGC(),
-													   event->bytesRequested);
-}
+//
+///**
+// * Called at the start of a global collect.
+// * We use this broadcast event to update target LOA ratio for this collect
+// */
+//void
+//reportGlobalGCIncrementStart(J9HookInterface** hook, uintptr_t eventNum, void* eventData, void* userData)
+//{
+//	MM_GlobalGCIncrementStartEvent* event = (MM_GlobalGCIncrementStartEvent*)eventData;
+//	MM_EnvironmentBase* env = MM_EnvironmentBase::getEnvironment(event->currentThread);
+//
+//	((MM_MemoryPoolLargeObjects*)userData)->preCollect(env,
+//													   env->_cycleState->_gcCode.isExplicitGC(),
+//													   env->_cycleState->_gcCode.isAggressiveGC(),
+//													   event->bytesRequested);
+//}
 
 /**
  * Initialization
@@ -90,14 +90,14 @@ MM_MemoryPoolLargeObjects::initialize(MM_EnvironmentBase* env)
 	/* Ensure we always expand the heap by at least largeObjectMinimumSize bytes */
 	_extensions->heapExpansionMinimumSize = OMR_MAX(_extensions->heapExpansionMinimumSize, _extensions->largeObjectMinimumSize);
 
-
-	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
-	/* Register hook for global GC start - needed to trigger update of LOA
-	 * ratio at start of a collect.
-	 *
-	 * THIS MUST HAPPEN AFTER VERBOSE GC PRINTS LOA SIZE. IT MUST NOT HAPPEN ON SCAVENGES.
-	 */
-	(*mmPrivateHooks)->J9HookRegisterWithCallSite(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, OMR_GET_CALLSITE(), (void*)this);
+//
+//	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
+//	/* Register hook for global GC start - needed to trigger update of LOA
+//	 * ratio at start of a collect.
+//	 *
+//	 * THIS MUST HAPPEN AFTER VERBOSE GC PRINTS LOA SIZE. IT MUST NOT HAPPEN ON SCAVENGES.
+//	 */
+//	(*mmPrivateHooks)->J9HookRegisterWithCallSite(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, OMR_GET_CALLSITE(), (void*)this);
 
 	uintptr_t minimumFreeEntrySize = OMR_MAX(_memoryPoolLargeObjects->getMinimumFreeEntrySize(), _memoryPoolSmallObjects->getMinimumFreeEntrySize());
 	/* this memoryPool can be used by scavenger, maximum tlh size should be max(_extensions->tlhMaximumSize, _extensions->scavengerScanCacheMaximumSize) */
@@ -136,10 +136,10 @@ MM_MemoryPoolLargeObjects::initialize(MM_EnvironmentBase* env)
 void
 MM_MemoryPoolLargeObjects::tearDown(MM_EnvironmentBase* env)
 {
-	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
-
-	/* Unregister the global GC hooks for this instance */
-	(*mmPrivateHooks)->J9HookUnregister(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, (void*)this);
+//	J9HookInterface** mmPrivateHooks = J9_HOOK_INTERFACE(_extensions->privateHookInterface);
+//
+//	/* Unregister the global GC hooks for this instance */
+//	(*mmPrivateHooks)->J9HookUnregister(mmPrivateHooks, J9HOOK_MM_PRIVATE_GLOBAL_GC_INCREMENT_START, reportGlobalGCIncrementStart, (void*)this);
 
 	if (NULL != _memoryPoolSmallObjects) {
 		_memoryPoolSmallObjects->kill(env);

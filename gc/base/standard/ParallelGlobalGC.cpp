@@ -912,6 +912,20 @@ MM_ParallelGlobalGC::sweep(MM_EnvironmentBase *env, MM_AllocateDescription *allo
 
 	reportSweepStart(env);
 	sweepStats->_startTime = omrtime_hires_clock();
+
+	/* Defer LOA resizing until sweep starts so that _currentLOABase is only updated
+	 * when a full sweep is guaranteed to rebuild the freelists.
+	 */
+	if (_extensions->largeObjectArea) {
+		MM_MemorySpace *defaultMemorySpace = _extensions->heap->getDefaultMemorySpace();
+		MM_MemorySubSpace *tenureMemorySubspace = defaultMemorySpace->getTenureMemorySubSpace();
+		MM_MemoryPoolLargeObjects *memoryPool = (MM_MemoryPoolLargeObjects *)tenureMemorySubspace->getMemoryPool();
+
+		memoryPool->preCollect(env, env->_cycleState->_gcCode.isExplicitGC(), env->_cycleState->_gcCode.isAggressiveGC(),
+				(NULL != allocDescription) ? allocDescription->getBytesRequested() : 0);
+	}
+
+
 	mainThreadSweepStart(env, allocDescription);
 
 	if (_extensions->processLargeAllocateStats) {
