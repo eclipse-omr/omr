@@ -1386,8 +1386,6 @@ void OMR::X86::Machine::setXMMWeightsFromAssociations()
 
 void OMR::X86::Machine::createRegisterAssociationDirective(TR::Instruction *cursor)
 {
-    TR::Compilation *comp = cg()->comp();
-
     // Calculate total number of registers (GPRs + XMMRs)
     int numGPRs = getLastAssignableGPR();
     int numXMMRs = getLastXMMR() - getFirstXMMR() + 1;
@@ -1778,8 +1776,7 @@ TR::RegisterDependencyConditions *TR_RegisterAssignerState::createDependenciesFr
 
     TR::RegisterDependencyConditions *deps = RegDeps(0, numDeps, _machine->cg());
 
-    TR_RegisterAssignerState *rasAtMerge = oi->getRegisterAssignerStateAtMerge();
-    TR_ASSERT(rasAtMerge, "Must have captured register assigner state at merge");
+    TR_ASSERT(oi->getRegisterAssignerStateAtMerge(), "Must have captured register assigner state at merge");
 
     // Populate assignments from the register file.
     //
@@ -1791,6 +1788,7 @@ TR::RegisterDependencyConditions *TR_RegisterAssignerState::createDependenciesFr
             deps->addPostCondition(virtReg, realReg->getRegisterNumber(), _machine->cg());
 
 #if 0
+         TR_RegisterAssignerState *rasAtMerge = oi->getRegisterAssignerStateAtMerge();
          if (!rasAtMerge->isLive(virtReg) &&
              !oi->findInRegisterUsageList(oi->getOutlinedPathRegisterUsageList(), virtReg))
             {

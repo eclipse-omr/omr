@@ -216,7 +216,6 @@ uint32_t OMR::X86::Instruction::totalReferencedGPRegisters(TR::CodeGenerator *cg
 
 void OMR::X86::Instruction::adjustVFPState(TR_VFPState *state, TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     if (state->_register == TR::RealRegister::esp) {
         if (getOpCode().isPushOp())
             state->_displacement += static_cast<int32_t>(TR::Compiler->om.sizeofReferenceAddress());

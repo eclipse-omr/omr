@@ -158,9 +158,9 @@ TR_GlobalRegisterNumber OMR::X86::AMD64::CodeGenerator::getLinkageGlobalRegister
             result = _gprLinkageGlobalRegisterNumbers[linkageRegisterIndex];
     }
 
-    TR::RealRegister::RegNum realReg = self()->getProperties().getArgumentRegister(linkageRegisterIndex, isFloat);
-
-    TR_ASSERT(self()->getGlobalRegister(result) == realReg, "Result must be consistent with globalRegisterTable");
+    TR_ASSERT(self()->getGlobalRegister(result)
+            == self()->getProperties().getArgumentRegister(linkageRegisterIndex, isFloat),
+        "Result must be consistent with globalRegisterTable");
     return result;
 }
 

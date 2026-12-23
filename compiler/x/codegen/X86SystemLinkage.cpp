@@ -264,7 +264,7 @@ TR::Instruction *TR::X86SystemLinkage::savePreservedRegisters(TR::Instruction *c
     } else {
         for (int32_t pindex = getProperties().getMaxRegistersPreservedInPrologue() - 1; pindex >= 0; pindex--) {
             TR::RealRegister::RegNum idx = _properties.getPreservedRegister((uint32_t)pindex);
-            TR::RealRegister *reg = machine()->getRealRegister(getProperties().getPreservedRegister((uint32_t)pindex));
+            TR::RealRegister *reg = machine()->getRealRegister(idx);
             if (reg->getHasBeenAssignedInMethod() && reg->getState() != TR::RealRegister::Locked) {
                 cursor = Inst_MemReg(cursor, TR::Linkage::movOpcodes(MemReg, fullRegisterMovType(reg)),
                     MRef_Bdisp32(machine()->getRealRegister(TR::RealRegister::vfp), offsetCursor, cg()), reg, cg());

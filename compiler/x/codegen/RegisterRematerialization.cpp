@@ -105,13 +105,13 @@ void setDiscardableIfPossible(TR_RematerializableTypes type, TR::Register *candi
 void setDiscardableIfPossible(TR_RematerializableTypes type, TR::Register *candidate, TR::Node *node,
     TR::Instruction *instr, intptr_t constant, TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     TR_RematerializationInfo *info = generateRematerializationInfo(node, constant, type, instr, cg);
 
     if (info) {
         candidate->setRematerializationInfo(info);
         cg->addLiveDiscardableRegister(candidate);
         if (debug("dumpRemat")) {
+            TR::Compilation *comp = cg->comp();
             diagnostic("---> Creating %s discardable register %s (type %d) "
                        "for node [%p] at instruction %p in %s\n",
                 info->toString(comp), candidate->getRegisterName(comp), type, node, instr, comp->signature());
@@ -125,13 +125,13 @@ void setDiscardableIfPossible(TR_RematerializableTypes type, TR::Register *candi
 void setDiscardableIfPossible(TR_RematerializableTypes type, TR::Register *candidate, TR::Node *node,
     TR::Instruction *instr, TR::SymbolReference *symRef, TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     TR_RematerializationInfo *info = generateRematerializationInfo(node, symRef, type, instr, cg);
 
     if (info) {
         candidate->setRematerializationInfo(info);
         cg->addLiveDiscardableRegister(candidate);
         if (debug("dumpRemat")) {
+            TR::Compilation *comp = cg->comp();
             diagnostic("---> Creating %s discardable register %s (type %d) "
                        "for node [%p] at instruction %p in %s\n",
                 info->toString(comp), candidate->getRegisterName(comp), type, node, instr, comp->signature());
@@ -142,7 +142,6 @@ void setDiscardableIfPossible(TR_RematerializableTypes type, TR::Register *candi
 static TR_RematerializationInfo *generateRematerializationInfo(TR::Node *node, TR::MemoryReference *mr,
     TR_RematerializableTypes type, TR::Instruction *instr, TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     bool isStore = node->getOpCode().isStore();
     TR::SymbolReference *symRef = &mr->getSymbolReference();
     TR::Symbol *sym = symRef->getSymbol();
@@ -180,6 +179,7 @@ static TR_RematerializationInfo *generateRematerializationInfo(TR::Node *node, T
         TR::Register *baseReg = mr->getBaseRegister();
 
 #ifdef DEBUG
+        TR::Compilation *comp = cg->comp();
         TR_ASSERT(!baseReg || baseNode,
             "base register for memory rematerialization should be associated with a base node\n");
 
