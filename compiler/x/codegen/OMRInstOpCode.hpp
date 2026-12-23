@@ -1146,7 +1146,6 @@ public:
 #define SIZE_PARAMETERIZED_OPCODE(name, op64, op32, op16, op8)               \
     static inline OMR::InstOpCode::Mnemonic name(int32_t size = 8)           \
     {                                                                        \
-        OMR::InstOpCode::Mnemonic op = OMR::InstOpCode::bad;                 \
         switch (size) {                                                      \
             case 8:                                                          \
                 return op64;                                                 \
@@ -1165,7 +1164,6 @@ public:
 #define SIZE_PARAMETERIZED_OPCODE(name, op64, op32, op16, op8)               \
     static inline OMR::InstOpCode::Mnemonic name(int32_t size = 4)           \
     {                                                                        \
-        OMR::InstOpCode::Mnemonic op = OMR::InstOpCode::bad;                 \
         switch (size) {                                                      \
             case 8:                                                          \
                 return op64;                                                 \

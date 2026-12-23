@@ -166,7 +166,6 @@ OMR::X86::AMD64::MemoryReference::MemoryReference(TR::MemoryReference &mr, intpt
 
 void OMR::X86::AMD64::MemoryReference::finishInitialization(TR::CodeGenerator *cg, TR_ScratchRegisterManager *srm)
 {
-    TR::Machine *machine = cg->machine();
     TR::SymbolReference &sr = getSymbolReference();
     TR::Compilation *comp = cg->comp();
 
@@ -406,8 +405,6 @@ uint32_t OMR::X86::AMD64::MemoryReference::estimateBinaryLength(TR::Instruction 
 void OMR::X86::AMD64::MemoryReference::addMetaDataForCodeAddressWithLoad(uint8_t *displacementLocation,
     TR::Instruction *containingInstruction, TR::CodeGenerator *cg, TR::SymbolReference *srCopy)
 {
-    intptr_t displacement = getDisplacement();
-
     if (_symbolReference.getSymbol()) {
         TR::SymbolReference &sr = *srCopy;
         if (getUnresolvedDataSnippet()) {

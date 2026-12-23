@@ -596,12 +596,7 @@ TR::Register *OMR::X86::TreeEvaluator::ddivEvaluator(TR::Node *node, TR::CodeGen
 TR::Register *OMR::X86::TreeEvaluator::fpRemEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
     bool nodeIsDouble = node->getDataType() == TR::Double;
-    TR::Compilation *comp = cg->comp();
-    const TR::X86LinkageProperties &linkageProperties
-        = cg->getLinkage(comp->getJittedMethodSymbol()->getLinkageConvention())->getProperties();
 
-    TR::Node *divisor = node->getSecondChild();
-    TR::Node *dividend = node->getFirstChild();
     TR_RuntimeHelper remainderHelper;
 
     if (cg->comp()->target().is64Bit()) {
@@ -729,7 +724,6 @@ TR::Register *OMR::X86::TreeEvaluator::fpConvertToLong(TR::Node *node, TR::Symbo
         TR::Register *doubleReg = cg->evaluate(child);
         TR::Register *lowReg = cg->allocateRegister(TR_GPR);
         TR::Register *highReg = cg->allocateRegister(TR_GPR);
-        TR::RealRegister *espReal = cg->machine()->getRealRegister(TR::RealRegister::esp);
 
         deps = RegDeps((uint8_t)0, 3, cg);
         deps->addPostCondition(lowReg, TR::RealRegister::NoReg, cg);
@@ -1069,7 +1063,6 @@ TR::Register *OMR::X86::TreeEvaluator::ibits2fEvaluator(TR::Node *node, TR::Code
 
 TR::Register *OMR::X86::TreeEvaluator::fbits2iEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     TR::Node *child = node->getFirstChild();
     TR::Register *target = cg->allocateRegister();
     TR::MemoryReference *tempMR;
@@ -1127,7 +1120,6 @@ TR::Register *OMR::X86::TreeEvaluator::fbits2iEvaluator(TR::Node *node, TR::Code
 
             TR::LabelSymbol *startLabel = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
             TR::LabelSymbol *slowPathLabel = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
-            TR::LabelSymbol *normalizeLabel = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
             TR::LabelSymbol *endLabel = TR::LabelSymbol::create(cg->trHeapMemory(), cg);
             startLabel->setStartInternalControlFlow();
             endLabel->setEndInternalControlFlow();
@@ -1162,7 +1154,6 @@ TR::Register *OMR::X86::TreeEvaluator::fbits2iEvaluator(TR::Node *node, TR::Code
 
 TR::Register *OMR::X86::TreeEvaluator::fRegLoadEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     TR::Register *globalReg = node->getRegister();
 
     if (globalReg == NULL) {
@@ -1175,7 +1166,6 @@ TR::Register *OMR::X86::TreeEvaluator::fRegLoadEvaluator(TR::Node *node, TR::Cod
 
 TR::Register *OMR::X86::TreeEvaluator::dRegLoadEvaluator(TR::Node *node, TR::CodeGenerator *cg)
 {
-    TR::Compilation *comp = cg->comp();
     TR::Register *globalReg = node->getRegister();
 
     if (globalReg == NULL) {
