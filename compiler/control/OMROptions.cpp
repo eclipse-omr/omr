@@ -825,6 +825,10 @@ TR::OptionTable OMR::Options::_jitOptions[] = {
      SET_OPTION_BIT(TR_DisableProfilingDataReclamation), "F", NOT_IN_SUBSET },
     { "disableRampupImprovements", "M\tDisable various changes that improve rampup",
      SET_OPTION_BIT(TR_DisableRampupImprovements), "F", NOT_IN_SUBSET },
+#ifdef J9_PROJECT_SPECIFIC
+    { "disableReachabilityFenceSinking", "O\tdisable reachability fence sinking", TR::Options::disableOptimization,
+     reachabilityFenceSinking, 0, "P" },
+#endif
     { "disableReadMonitors", "O\tdisable read monitors", SET_OPTION_BIT(TR_DisableReadMonitors), "F" },
     { "disableRecognizeCurrentThread", "O\tdisable recognize Thread.currentThread",
      SET_OPTION_BIT(TR_DisableRecognizeCurrentThread), "F" },
@@ -2074,6 +2078,10 @@ TR::OptionTable OMR::Options::_jitOptions[] = {
     { "traceRA", "L\ttrace register assignment", SET_OPTION_BIT(TR_TraceRA), "P" },
     { "traceReachability", "L\ttrace all analyses based on the reachability engine",
      SET_OPTION_BIT(TR_TraceReachability), "P" },
+#ifdef J9_PROJECT_SPECIFIC
+    { "traceReachabilityFenceSinking", "L\ttrace reachability fence sinking", TR::Options::traceOptimization,
+     reachabilityFenceSinking, 0, "P" },
+#endif
     { "traceRecognizedCallTransformer", "L\ttrace recognized call transformer", TR::Options::traceOptimization,
      recognizedCallTransformer, 0, "P" },
     { "traceRedundantAsyncCheckRemoval", "L\ttrace redundant async check removal", TR::Options::traceOptimization,
