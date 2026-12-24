@@ -4399,8 +4399,10 @@ void OMR::ValuePropagation::launchNode(TR::Node *node, TR::Node *parent, int32_t
             //
             uint16_t useDefIndex = node->getUseDefIndex();
             if (useDefIndex && _useDefInfo->isDefIndex(useDefIndex)) {
-                if (node->getOpCode().isStore())
+                if (node->getOpCode().isStore()) {
+                    removeConstraintsOnUsesOfStore(node);
                     createStoreConstraints(node);
+                }
 
                 if (lastTimeThrough() && _loopInfo) {
                     LoopDefsHashTableEntry *entry = findLoopDef(node);
