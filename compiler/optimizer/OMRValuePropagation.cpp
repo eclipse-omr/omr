@@ -1495,6 +1495,60 @@ void OMR::ValuePropagation::createStoreConstraints(TR::Node *node)
     store->relationships.setFirst(copyRelationships(vc->relationships.getFirst()));
 }
 
+void OMR::ValuePropagation::removeConstraintsOnUsesOfStore(TR::Node *node)
+{
+    // Loads reached by this store can share a value number with loads of the same symbol
+    // that were seen before this store (e.g. two loads in a loop that see the same set of
+    // defs). Constraints found for that value number before the store may not hold after
+    // it, so remove them from the current constraints. Store relationships are kept, since
+    // they record which defs have been seen.
+    //
+    if (!_isGlobalPropagation)
+        return;
+
+    int32_t defIndex = node->getUseDefIndex();
+    if (!defIndex || !_useDefInfo->isDefIndex(defIndex))
+        return;
+
+    TR_UseDefInfo::BitVector uses(comp()->allocator());
+    if (!_useDefInfo->getUsesFromDef(uses, defIndex))
+        return;
+
+    OMR::Logger *log = comp()->log();
+    int32_t storedValueNumber = getValueNumber(node);
+
+    TR_UseDefInfo::BitVector::Cursor cursor(uses);
+    for (cursor.SetToFirstOne(); cursor.Valid(); cursor.SetToNextOne()) {
+        int32_t useIndex = (int32_t)cursor + _useDefInfo->getFirstUseIndex();
+        TR::Node *useNode = _useDefInfo->getNode(useIndex);
+        if (!useNode)
+            continue;
+
+        // A load with the same value number as the stored value always has the stored value
+        int32_t useValueNumber = getValueNumber(useNode);
+        if (useValueNumber == storedValueNumber)
+            continue;
+
+        ValueConstraint *vc = _vcHandler.find(useValueNumber, _curConstraints);
+        if (!vc || vc->relationships.isEmpty())
+            continue;
+
+        logprintf(trace(), log, "   Removing constraints on value number %d of use n%dn reached by store n%dn\n",
+            useValueNumber, useNode->getGlobalIndex(), node->getGlobalIndex());
+
+        Relationship *rel, *next;
+        for (rel = vc->relationships.getFirst(); rel; rel = next) {
+            next = rel->getNext();
+            if (rel->relative != AbsoluteConstraint) {
+                removeConstraint(rel->relative, _curConstraints, useValueNumber);
+                removeStoreConstraints(&_curConstraints, rel->relative, useValueNumber);
+            }
+            vc->relationships.remove(rel);
+            freeRelationship(rel);
+        }
+    }
+}
+
 bool OMR::ValuePropagation::hasBeenStored(int32_t valueNumber, TR::Symbol *symbol, ValueConstraints &valueConstraints)
 {
     // See if the given value number has a store constraint in the given list

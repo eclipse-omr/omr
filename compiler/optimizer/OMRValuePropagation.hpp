@@ -462,6 +462,7 @@ public:
 
     TR::VPConstraint *getStoreConstraint(TR::Node *node, TR::Node *relative = NULL);
     void createStoreConstraints(TR::Node *node);
+    void removeConstraintsOnUsesOfStore(TR::Node *node);
     void setUnreachableStore(StoreRelationship *store);
     bool isUnreachableStore(StoreRelationship *store);
     bool isDefInUnreachableBlock(int32_t defIndex);
