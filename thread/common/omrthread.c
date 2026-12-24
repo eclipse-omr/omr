@@ -3281,12 +3281,13 @@ omrthread_park(int64_t millis, intptr_t nanos)
 #if defined(OMR_THR_YIELD_ALG)
 	omrthread_library_t threadLibrary = self->library;
 	uintptr_t sleptDuration = 0;
+	intptr_t spinRC = 0;
 #endif /* defined(OMR_THR_YIELD_ALG) */
 	ASSERT(self);
 
 #if defined(OMR_THR_YIELD_ALG)
 	if (threadLibrary->cpuUtilCache >= threadLibrary->parkSleepCpuUtilThreshold) {
-		omrthread_park_spin(self, millis, nanos, &sleptDuration);
+		spinRC = omrthread_park_spin(self, millis, nanos, &sleptDuration);
 	}
 #endif /* defined(OMR_THR_YIELD_ALG) */
 
@@ -3296,6 +3297,11 @@ omrthread_park(int64_t millis, intptr_t nanos)
 	if (J9THREAD_UNPARKED == rc) {
 		self->flags &= ~J9THREAD_FLAG_UNPARKED;
 		rc = 0;
+#if defined(OMR_THR_YIELD_ALG)
+	} else if ((0 == rc) && (J9THREAD_TIMED_OUT == spinRC)) {
+		/* The timeout expired while sleeping before the wait. */
+		rc = J9THREAD_TIMED_OUT;
+#endif /* defined(OMR_THR_YIELD_ALG) */
 	} else if (0 == rc) {
 		self->flags |= J9THREAD_FLAGM_PARKED_INTERRUPTIBLE;
 		if (millis || nanos) {
